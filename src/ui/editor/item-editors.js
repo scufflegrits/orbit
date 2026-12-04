@@ -179,7 +179,7 @@ export function showPlanetEditor(sunIndex, planetIndex) {
   });
   menuContent.append(form);
   if (!isNew) {
-    menuContent.append(element('h4', 'editor-section-title', group ? 'Links' : 'Moons'));
+    menuContent.append(element('h4', 'editor-section-title', group ? 'Links (Moons)' : 'Moons'));
     const empty = group ? element('p', 'data-source', 'No links yet') : null;
     if (empty) menuContent.append(empty);
     const bulk = editorButton('Apply RDP settings to moons', () => showBulkRdp(sunIndex, planetIndex));
@@ -190,7 +190,7 @@ export function showPlanetEditor(sunIndex, planetIndex) {
       refreshToolbar();
     }));
     const moonActions = editorActions();
-    moonActions.append(editorButton(group ? 'Add link' : 'Add moon', () => showMoonEditor(sunIndex, planetIndex, null), 'editor-primary'));
+    moonActions.append(editorButton('Add moon', () => showMoonEditor(sunIndex, planetIndex, null), 'editor-primary'));
     moonActions.append(editorButton('Import moon', () => importItem('moon', sunIndex, planetIndex)));
     moonActions.append(editorButton('Import .rdp files as moons', () => showRdpBatchImport('moon', sunIndex, planetIndex)));
     moonActions.append(bulk);

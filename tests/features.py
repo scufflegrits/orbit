@@ -2079,6 +2079,11 @@ def f30_group_planets(ctx):
     fresh(ctx)
     open_editor(page)
     tree(page, "editor-tree-sun", "Alpha").click()
+    tree(page, "editor-tree-planet", "Docs Portal").click()
+    check(page.locator(".editor-section-title").inner_text() == "Moons" and
+          page.get_by_role("button", name="Add moon", exact=True).count() == 1,
+          f"{mode}: an ordinary planet keeps its Moons heading and Add moon action")
+    tree(page, "editor-tree-sun", "Alpha").click()
     page.get_by_role("button", name="Add planet", exact=True).click()
     page.get_by_label("Planet name").fill("Monitoring")
     page.get_by_label("Kind", exact=True).select_option("group", timeout=5000)
@@ -2087,12 +2092,20 @@ def f30_group_planets(ctx):
           f"{mode}: a group has no destination or favorite field")
     page.get_by_role("button", name="Add planet", exact=True).click()
     check(page.locator(".editor-pane").get_by_text("No links yet", exact=True).is_visible(), f"{mode}: empty groups are allowed")
+    check(page.locator(".editor-section-title").inner_text() == "Links (Moons)" and
+          page.get_by_role("button", name="Add moon", exact=True).count() == 1 and
+          page.get_by_role("button", name="Add link", exact=True).count() == 0,
+          f"{mode}: a group labels its children Links (Moons) and offers Add moon")
     for name, path in (("Dashboard", "/ok/"), ("Metrics", "/ok/guide.html")):
-        page.get_by_role("button", name="Add link", exact=True).click()
+        page.get_by_role("button", name="Add moon", exact=True).click()
         page.get_by_label("Moon name").fill(name)
         page.get_by_label("Destination URL").fill(ctx.target + path)
         page.locator("button[form='item-editor-form']").click()
         tree(page, "editor-tree-planet", "Monitoring").click()
+    check(page.locator(".editor-section-title").inner_text() == "Links (Moons)" and
+          page.get_by_role("button", name="Add moon", exact=True).count() == 1 and
+          [moon["name"] for moon in stored(page)[0]["links"][-1]["moons"]] == ["Dashboard", "Metrics"],
+          f"{mode}: saving moons returns to the group with its clarified labels")
 
     def export(button):
         if mode.startswith("remote"):
