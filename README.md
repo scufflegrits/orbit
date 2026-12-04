@@ -1,12 +1,14 @@
 # Orbit
 
-A local link map organized as a Galaxy of suns and planets. Each sun is a group of destinations, its planets are links, and a planet's moons are related links. Hover over a sun to preview its planets, click it to open its System, and click a planet to open it. Quick find, a command palette (`Ctrl+K`), favorites, routines, workspaces, and Windows Remote Desktop links are built in.
+A local link map organized as a Galaxy of suns and planets. Each sun is a group of destinations, its planets are links, and a planet's moons are related links. Hover over a sun to preview its planets, click it to open its System, and click a planet to open it. Quick find, a command palette (`Ctrl+K`), favorites, routines, workspaces, Windows Remote Desktop links, and confirmed SSH links for Windows Terminal are built in.
 
 Orbit includes **Main** and the default **Dev Toolbox** workspace. Main has nine suns, 45 planets, and 106 destinations; Dev Toolbox has five suns and 31 destinations. Dev Toolbox collects Git, web, documentation, data, and diagramming tools.
 
 **How to use Orbit is in the Help guide, `help.html`.** Open it from your copy of Orbit: the **?** beside each part of Settings, the Help tab, or **Help** in the command palette. This README covers running Orbit, its data files, and setup. (On GitHub, `help.html` shows as source; open it from a downloaded copy.)
 
-## What's new in 3.0
+## What's new in 4.0
+
+Orbit 4.0.0 adds SSH destinations, with a native confirmation before each Windows Terminal connection, and remembers each workspace's open group while you switch workspaces. It also fixes workspace save conflicts, shared Remote Desktop presets, and other map and editor edge cases. See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
 Orbit 3.0.0 carried over saved links, routines, workspaces, and settings from 2.2.1. It rebuilt the code underneath (see [Changing Orbit's code](#changing-orbits-code)), so later changes are safer to make. Earlier versions and the full comparison with 2.2.1 are in [CHANGELOG.md](CHANGELOG.md).
 
@@ -33,7 +35,7 @@ The Help guide, [`help.html`](help.html), explains everything. Its sections:
 - [Find and open links](help.html#find-and-open): the Galaxy and Systems, group planets, Quick find, the command palette, favorites, Open all, list view, notes, and placeholders.
 - [Change how the Galaxy looks](help.html#change-the-galaxy): themes, fonts, background, animations, site icons, and sun icons.
 - [Edit your map](help.html#edit-your-map): Edit links, editing from the map, quick add, group planets, dragging in Edit mode, import, export, duplicates, link checking, History, and backups.
-- [Workspaces](help.html#workspaces), [Routines](help.html#routines), [Remote Desktop](help.html#remote-desktop), [Team map](help.html#team-map), and [Keyboard](help.html#keyboard).
+- [Workspaces](help.html#workspaces), [Routines](help.html#routines), [Remote Desktop](help.html#remote-desktop), [SSH](help.html#ssh), [Team map](help.html#team-map), and [Keyboard](help.html#keyboard).
 - [Settings reference](help.html#settings): every setting, group by group.
 
 ## Back up your map
