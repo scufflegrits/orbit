@@ -40,6 +40,7 @@ step features "$PY" tests/features.py
 step services "$PY" tests/services_check.py
 step modes "$PY" tests/mode_rules_check.py
 step compat "$PY" tests/data_compat_check.py
+step sshcompat "$PY" tests/ssh_compat_check.py
 step smoke "$PY" tests/release_smoke.py
 step behavior node tests/behavior_check.mjs
 [ $FAILED = 0 ] && echo "Everything passed." || echo "Something failed; see $OUT."

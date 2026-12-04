@@ -288,7 +288,7 @@ Run with `/home/sysadmin/.venv/bin/python tests/orbit_sizes.py` (file mode and a
 | OS12 | Both | Load with `orbit:font-family=classic` and hover the first Galaxy sun. | Planet labels keep their words whole and all Galaxy planets share one size in Orbit classic. | Pass — Chromium and Edge 158 (2026-11-24). Failed before (no font setting). |
 | OS11 | Both | Hover a lower planet until the pencil appears and move slowly to its moon. | The moons stay open and the pointer lands on the moon. | Pass — Chromium and headless Edge 158 (2026-11-23). |
 
-## Feature batches (F01–F30)
+## Feature batches (F01–F47)
 
 Run with `/home/sysadmin/.venv/bin/python tests/features.py` (file mode, and serve.py's handler with `--team` in server mode; a synthetic map whose web links point at a local test site with good pages, a 404, and a favicon; a team map with one sun). For Edge on the VM: `--write-fixture DIR --target http://127.0.0.1:8774`, then `--cdp http://127.0.0.1:9333 --url ... --target ... [--server-mode]` with the target site and Orbit served on this host and tunnelled. There is no F05: lab reachability was declined.
 
@@ -343,6 +343,39 @@ Rewrite phase 4 added `tests/services_check.py` (on `rewrite`): pop-up allowance
 | F45 | Both | Open Settings and read every `?` link; open `help.html` and check its ids; click Look's `?`; open the Help tab and run the palette's Help command; save the Aurora theme and open the guide. | Seven `?` links (Edit links, the active map, and the five groups) point to `help.html#settings-…` with `target=_blank` and a specific name, and every id exists; Look's link opens a new tab with its section in view after the fonts load; the Help tab links to the guide and the palette opens it; Back to Orbit is `index.html`; the first Tab stop is the skip link; the guide fits 375 px; it follows the saved theme. | Passed in Chromium and Edge 158 in both modes. The section check failed until the guide re-scrolls once its fonts load. |
 | F46 | Both | On the sun with the most planets: read each planet's `--delay` and the hover glow's transition; rest the pointer on the sun from the left and from below, moving a little, and count frames in which any planet is hovered during the reveal; hover a planet once out; set Animations Off and read the transition again. | Delays are 0, 20, 40 … ms; the glow transitions box-shadow (and background and border colour) over 0.15 s; 0 hovered frames from either side; a revealed planet takes the pointer; with Animations Off the transition is 0 s. | Passed in Chromium and Edge 158 in both modes. Failed on the committed code (delays 0, 35, 70 ms) and with only the behind-the-sun rule removed (4 hovered frames). |
 | Group storage | Both | Save a group map, load the same browser storage in 3.0.2, and save the fallback. Load an unreadable map in the current version and save the fallback. | 3.0.2 overwrites the map, as warned. The current version preserves the raw map before replacing it. | Pass — Chromium in file and server modes, plus Node storage tests. |
+| F47 | Both | Add, edit, copy, search, and activate SSH destinations, including batch, routines, links from a team, and clipboard behavior. | SSH opens a single external handoff on activation, skips batches, and preserves its fields in saves and copies. | See [SSH links](#ssh-links). |
+
+## SSH links
+
+The SSH checks use IPv4 addresses, DNS names, and simple aliases. Browser cases run from disk and through `serve.py` in Chromium and Edge. The Windows test used Windows 11 build 26100, Windows Terminal 1.25.3131.0, Windows PowerShell 5.1.26100.9818, PowerShell 7.6.10, and Edge 158.0.4370.45. The SSH endpoint listened on loopback and used a temporary user key and a fresh known-hosts file.
+
+| ID | Check | Evidence |
+| --- | --- | --- |
+| SSH01 | Valid host, username, and optional port | Shared fixtures passed in Node, Python, and both Windows PowerShell engines. |
+| SSH02 | Invalid addresses and fields | Shared fixtures reject address shorthand, leading zeroes, IPv6, controls, separators, and invalid ports. The editor clears the preview for invalid input. |
+| SSH03 | Destination keys | Node checks cover host case, DNS final dot, username case, omitted options, and existing website and RDP keys. |
+| SSH04 | Browser URI and strict Windows parsing | Node and both PowerShell engines passed the wire examples and payload limits. Windows fixtures reject extra arguments, alternate encodings, padding, and invalid URI components. |
+| SSH05 | Add, edit, convert, and reload | F47 adds planets and moons, retains separate drafts, cancels group conversion, saves across kinds, and verifies surviving moons and SSH fields after reload. |
+| SSH06 | Copy, move, duplicates, and portability | F47 copies a team planet and a workspace, imports packs, and exports a map. Node tests exercise item export and import, team copy, move, pack serialization, and merge deduplication. |
+| SSH07 | Generated workspace and team sources | `tests/sync_check.py` generates both JavaScript sources. `tests/ssh_compat_check.py` checks file mode, served JSON precedence, and server fallback. |
+| SSH08 | Individual launch surfaces | F47 checks Galaxy, System, overflow, List, Favorites, Recent, Quick find, palette, and a team notice. The candidate archive check captures the exact production bundle URI and verifies the page and tab count. |
+| SSH09 | Recent and Edit mode | F47 counts one Recent write per activation and checks that Edit mode opens the editor. |
+| SSH10 | Search, summaries, site icons, and link checks | F47 searches by host and username, checks duplicate, team and pack displays, and captures website-only link-check requests. |
+| SSH11 | SSH-only and mixed batches | Node and F47 cover SSH-only batches and mixed web, RDP, and SSH batches, including Shift+click. F02 and F17 cover existing batch and routine behavior. |
+| SSH12 | Routine picker and link packs | F47 excludes SSH choices, preserves inactive keys after save, counts retained keys with and without their destination, and imports SSH links from both mixed and SSH-only packs. |
+| SSH13 | Command preview and clipboard fallback | F47 exercises the unsaved draft and denied clipboard. The candidate ZIP check presses Copy and verifies the exact command in both modes. |
+| SSH14 | Windows Terminal arguments | The signed-in desktop capture verified `-l Dev -p 2222 192.0.2.1` through the Windows Terminal alias and an executable path containing spaces. The PowerShell fixture also checks a host-only request. |
+| SSH15 | Trusted discovery and missing prerequisites | The Windows fixture checks same-named PATH and working-directory decoys and simulates a missing alias and a missing system OpenSSH executable. |
+| SSH16 | Installation, engine switch, and removal | The Windows fixture installed with 5.1, reinstalled with 7, kept the backup, and uninstalled twice. Its RDP snapshot matched afterward. |
+| SSH17 | Ownership, backup failure, and rollback | The Windows fixture preserved a foreign key, forced backup failure by locking the launcher, and rolled back a changed command and launcher after a fixture-only injected failure. |
+| SSH18 | Registered confirmation and cancellation | Headed Edge from disk and HTTP reached the native dialog through PowerShell 5.1. Direct registered requests under PowerShell 7 exercised Cancel, Escape, and close. The contract fixture also covers dialog failure and invalid-input suppression. |
+| SSH19 | Live Terminal session | Connect reached one authenticated OpenSSH session with a custom port and temporary key. Windows recorded the expected host key in the fresh test file. |
+| SSH20 | Scoped cleanup | The Windows runner removed its SSH staging, registration, scheduled tasks, and credentials and preserved the RDP snapshot. |
+| SSH21 | Downgrade on the same origin | The `v3.2.0` release bundle fell back on open and left the saved bytes intact. Separate save and reset profiles retained those bytes in its unreadable-map backup. |
+| SSH22 | Recovery and existing data | The new build restored an exported backup after old save and reset. The unchanged 2.2 compatibility fixture passed in file and server modes. |
+| SSH23 | Candidate archive | The temporary archive contained all three Windows SSH scripts. The extracted app requested the expected URI and copied the command from disk and through its packaged server. |
+
+Run the browser cases with `tests/features.py --only f47` and `scripts/edge/run.sh --only features --check f47`. Run the Windows checks with `scripts/edge/ssh-checks.sh --live` and add `ORBIT_PWSH_ZIP` when PowerShell 7 needs to run from a temporary ZIP. Run `tests/ssh_compat_check.py` for sources, downgrade, recovery, and the candidate ZIP. The runtime architecture diagram was rendered with Mermaid CLI 12.0.0 and Mermaid 12.2.0 in Dagre and ELK.
 
 ## Animation levels
 

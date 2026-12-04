@@ -92,7 +92,7 @@ export function decorateTreeItem(button, item) {
     marker.setAttribute('aria-label', 'Group');
     button.prepend(marker);
   }
-  const result = group || item.type === 'rdp' ? undefined : linkCheckResults.get(item.url);
+  const result = group || item.type !== undefined ? undefined : linkCheckResults.get(item.url);
   if (result && !result.ok) {
     button.classList.add('editor-tree-broken');
     const broken = element('span', 'broken-mark');

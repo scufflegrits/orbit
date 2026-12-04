@@ -6,6 +6,7 @@
 // Where the code looks odd, it's on purpose: the differential test compares
 // error messages, and a raw TypeError's message quotes the expression that
 // failed (see `days` in validRoutines).
+import { validSshFields } from './ssh.js';
 import { isGroup } from './destination.js';
 import { templateNames, PLACEHOLDER } from './templates.js';
 import { parseRdpProfile, presetSettings, validRdpHost } from './rdp.js';
@@ -64,7 +65,7 @@ function destinationExtras(value, label) {
 }
 
 /**
- * A planet or moon without its moons: a web address or a Remote Desktop computer.
+ * A planet or moon without its moons, with a website, Remote Desktop, or SSH destination.
  * @param {any} value
  * @param {string} label How errors name it, such as "Planet 2 in Work".
  * @returns {Destination}
@@ -75,6 +76,7 @@ export function validDestination(value, label) {
   const name = String(value.name || '').trim();
   if (!name) throw new Error(`${label} needs a name.`);
   const extras = destinationExtras(value, label);
+  if (value.type === 'ssh') return { name, type: 'ssh', ...validSshFields(value, label), ...extras };
   if (value.type === 'rdp') {
     const host = validRdpHost(String(value.host || '').trim(), label);
     const preset = value.rdpPreset ? { rdpPreset: String(value.rdpPreset) } : {};

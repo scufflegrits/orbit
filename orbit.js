@@ -5,13 +5,52 @@
   // src/app/version.js
   var APP_VERSION = "3.2.0";
 
+  // src/core/ssh.js
+  var DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i, ALIAS = /^[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?$/i, USERNAME = /^[a-z0-9_][a-z0-9_.-]{0,63}$/i;
+  function validHost(host) {
+    if (!host || host.length > 253 || /[^a-z0-9_.-]/i.test(host)) return !1;
+    if (/^[0-9.]+$/.test(host)) {
+      let octets = host.split(".");
+      return octets.length === 4 && octets.every((octet) => /^(?:0|[1-9][0-9]{0,2})$/.test(octet) && Number(octet) <= 255);
+    }
+    let dns = host.endsWith(".") ? host.slice(0, -1) : host;
+    return ALIAS.test(host) || dns.split(".").every((part) => DNS_LABEL.test(part));
+  }
+  function validSshFields(value, label) {
+    let host = typeof value.host == "string" ? value.host.trim() : "";
+    if (!validHost(host)) throw new Error(`${label} needs an SSH hostname, IPv4 address, or alias.`);
+    let rawUsername = value.username;
+    if (rawUsername !== void 0 && typeof rawUsername != "string")
+      throw new Error(`${label} needs an SSH username as text.`);
+    let username = rawUsername?.trim();
+    if (username && !USERNAME.test(username))
+      throw new Error(`${label} needs an SSH username of up to 64 letters, digits, dots, hyphens, or underscores, starting with a letter, digit, or underscore.`);
+    let { port } = value;
+    if (port !== void 0 && (typeof port != "number" || !Number.isInteger(port) || port < 1 || port > 65535))
+      throw new Error(`${label} needs an SSH port from 1 to 65535.`);
+    return { host, ...username ? { username } : {}, ...port !== void 0 ? { port } : {} };
+  }
+  function sshCommand({ host, username, port }) {
+    return `ssh${username ? ` -l ${username}` : ""}${port ? ` -p ${port}` : ""} ${host}`;
+  }
+  function sshAddress({ host, username, port }) {
+    return `${username ? `${username}@` : ""}${host}${port ? `:${port}` : ""}`;
+  }
+  function sshUri({ host, username, port }) {
+    return `orbit-ssh://connect/v1/${btoa(`${host}|${username ?? ""}|${port ?? ""}`).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
+  }
+
   // src/core/destination.js
   function isGroup(item) {
     return item?.type === "group";
   }
+  function destinationText(item) {
+    return item.type === "ssh" ? sshAddress(item) : item.type === "rdp" ? item.host : item.url;
+  }
   function destinationKey(item) {
     if (isGroup(item)) return null;
     if (!item) return "";
+    if (item.type === "ssh") return `ssh:${JSON.stringify([item.host.toLowerCase(), item.username ?? null, item.port ?? null])}`;
     if (item.type === "rdp") return `rdp:${String(item.host || "").toLowerCase()}`;
     try {
       let url = new URL(item.url), path = url.pathname.replace(/\/+$/, "");
@@ -162,6 +201,7 @@ prompt for credentials:i:1\r
     let name = String(value.name || "").trim();
     if (!name) throw new Error(`${label} needs a name.`);
     let extras = destinationExtras(value, label);
+    if (value.type === "ssh") return { name, type: "ssh", ...validSshFields(value, label), ...extras };
     if (value.type === "rdp") {
       let host = validRdpHost(String(value.host || "").trim(), label), preset = value.rdpPreset ? { rdpPreset: String(value.rdpPreset) } : {};
       return value.rdpProfile === void 0 ? { name, type: "rdp", host, ...preset, ...extras } : { name, type: "rdp", host, rdpProfile: parseRdpProfile(value.rdpProfile, host).content, ...preset, ...extras };
@@ -2079,7 +2119,7 @@ prompt for credentials:i:1\r
       let marker = element("span", "editor-tree-group");
       marker.append(icon("folder")), marker.setAttribute("role", "img"), marker.setAttribute("aria-label", "Group"), button.prepend(marker);
     }
-    let result = group || item.type === "rdp" ? void 0 : linkCheckResults.get(item.url);
+    let result = group || item.type !== void 0 ? void 0 : linkCheckResults.get(item.url);
     if (result && !result.ok) {
       button.classList.add("editor-tree-broken");
       let broken = element("span", "broken-mark");
@@ -2589,10 +2629,15 @@ prompt for credentials:i:1\r
     return opened && (opened.opener = null), !!opened;
   }
   function openDestination(item, { presets, launchMode }) {
-    return isGroup(item) ? "skipped" : item.type === "rdp" ? launchRdp(item, presets, launchMode) ? "rdp" : "rdp-too-large" : templateNames(item.url).length ? "ask" : openTab(item.url) ? "opened" : "blocked";
+    if (isGroup(item)) return "skipped";
+    if (item.type === "ssh") {
+      let url = sshUri(item);
+      return globalThis.location.href = url, "ssh";
+    }
+    return item.type === "rdp" ? launchRdp(item, presets, launchMode) ? "rdp" : "rdp-too-large" : templateNames(item.url).length ? "ask" : openTab(item.url) ? "opened" : "blocked";
   }
   function planLinks(items, label, { question = null, extra = "", values = readVariables() } = {}) {
-    let all = items.filter((item) => item.type === void 0), web = all.filter((item) => templateNames(item.url).every((name) => Object.hasOwn(values, name) && values[name])).map((item) => ({ item, url: fillTemplate(item.url, values) })), skipped = items.filter((item) => item.type === "rdp").length, unfilled = all.length - web.length, note = `${skipped ? ` ${counted(skipped, "Remote Desktop link")} left out.` : ""}${unfilled ? ` ${counted(unfilled, "link")} with {placeholders} left out until you open ${unfilled === 1 ? "it" : "them"} once.` : ""}${extra}`;
+    let all = items.filter((item) => item.type === void 0), web = all.filter((item) => templateNames(item.url).every((name) => Object.hasOwn(values, name) && values[name])).map((item) => ({ item, url: fillTemplate(item.url, values) })), skipped = items.filter((item) => item.type === "rdp").length, ssh = items.filter((item) => item.type === "ssh").length, unfilled = all.length - web.length, note = `${skipped ? ` ${counted(skipped, "Remote Desktop link")} left out.` : ""}${ssh ? ` ${counted(ssh, "SSH link")} left out.` : ""}${unfilled ? ` ${counted(unfilled, "link")} with {placeholders} left out until you open ${unfilled === 1 ? "it" : "them"} once.` : ""}${extra}`;
     return {
       web,
       note,
@@ -2796,9 +2841,50 @@ prompt for credentials:i:1\r
     null, overlay.remove(), shell.inert = shellWasInert, !(opener?.isConnected && focusMapItem(opener)) && (quickFind.focus({ preventScroll: !0 }), document.activeElement !== quickFind && settingsTrigger.focus({ preventScroll: !0 }));
   }
 
+  // src/ui/views/open.js
+  function openDestination2(item, path) {
+    if (item.type === "ssh" && modes.inEditMode()) return;
+    let result = openDestination(item, { presets: presetsForDestination(path), launchMode: rdpLaunchMode });
+    if (result === "ask") return askForVariables(item);
+    if (result === "rdp-too-large") return showRdpSizeNotice();
+    result !== "skipped" && noteOpened(item);
+  }
+  function attachSshAction(button, item, path) {
+    button.type = "button", button.dataset.ssh = "true", button.title = `Connect to ${item.name} with SSH`, button.setAttribute("aria-label", button.title), button.addEventListener("click", (event) => {
+      !event.defaultPrevented && !event.shiftKey && openDestination2(item, path);
+    });
+  }
+  function openLinks2(items, label, { confirm = !0, question = null, extra = "" } = {}) {
+    let result = openLinks(items, label, { confirm, question, extra, ask: confirmed, onOpened: noteOpened });
+    return result ? showOpenAllNotice(result.message, result.isError) : null;
+  }
+  function openAll(sunIndex, planetIndex) {
+    let planet = groups[sunIndex]?.links[planetIndex];
+    return planet ? isGroup(planet) ? openLinks2(planet.moons, planet.name) : openLinks2(
+      [planet, ...planet.moons],
+      planet.name,
+      { question: (count) => `Open ${count} tabs for ${planet.name} and its moons?` }
+    ) : null;
+  }
+  function openAllFavorites() {
+    return openLinks2(favoriteItems().map((entry) => entry.item), "your favorites");
+  }
+  function routineItems(routine) {
+    let items = [], missing = 0, missingSsh = 0;
+    for (let link of routine.links) {
+      let path = pathsForKey(groups, link.key)[0], item = path && itemAt(groups, path);
+      item && !isGroup(item) ? items.push({ path, item }) : link.key.startsWith("ssh:") ? missingSsh++ : missing++;
+    }
+    return { items, missing, missingSsh };
+  }
+  function runRoutine(routine) {
+    let { items, missing, missingSsh } = routineItems(routine), missingNote = missing ? ` ${counted(missing, "link")} in this routine ${missing === 1 ? "is" : "are"} no longer on the map.` : "", eligible = items.filter((entry) => entry.item.type !== "ssh"), skippedSsh = missingSsh + items.length - eligible.length, extra = (skippedSsh ? ` ${counted(skippedSsh, "SSH link")} left out.` : "") + missingNote;
+    return !eligible.length && !skippedSsh ? showOpenAllNotice(`${routine.name} has no links on the map.${extra}`, !0) : openLinks2(eligible.map((entry) => entry.item), routine.name, { confirm: !1, extra });
+  }
+
   // src/ui/views/nodes.js
   function siteIcon(link) {
-    if (!showSiteIcons || link.type === "rdp") return null;
+    if (!showSiteIcons || link.type !== void 0) return null;
     let origin;
     try {
       origin = new URL(link.url.replace(PLACEHOLDER, "x")).origin;
@@ -2809,9 +2895,9 @@ prompt for credentials:i:1\r
     return image.className = "site-icon", image.alt = "", image.loading = "lazy", image.referrerPolicy = "no-referrer", image.src = `${origin}/favicon.ico`, image.addEventListener("error", () => image.remove()), image;
   }
   function destinationNode(link, className, path) {
-    let isRdp = link.type === "rdp", presets = isRdp ? presetsForDestination(path) : [], download = isRdp && rdpLaunchMode === "download", clientUrl = isRdp && !download ? rdpLaunchUrl(link, presets) : null, oversized = isRdp && !download && clientUrl === null, template = !isRdp && templateNames(link.url).length > 0, node = (
+    let isSsh = link.type === "ssh", isRdp = link.type === "rdp", presets = isRdp ? presetsForDestination(path) : [], download = isRdp && rdpLaunchMode === "download", clientUrl = isRdp && !download ? rdpLaunchUrl(link, presets) : null, oversized = isRdp && !download && clientUrl === null, template = link.type === void 0 && templateNames(link.url).length > 0, node = (
       /** @type {HTMLAnchorElement | HTMLButtonElement} */
-      element(download || template || oversized ? "button" : "a", className, link.name)
+      element(isSsh || download || template || oversized ? "button" : "a", className, link.name)
     );
     path && (node.dataset.destination = path.join(":"));
     let icon2 = siteIcon(link);
@@ -2823,7 +2909,7 @@ prompt for credentials:i:1\r
       /** @type {HTMLAnchorElement} */
       node
     );
-    return template ? (button.type = "button", node.dataset.template = "true", node.addEventListener("click", () => askForVariables(link, node)), node.title = `Open ${link.name} (asks for ${templateNames(link.url).join(", ")})`, node.setAttribute("aria-label", node.title)) : download ? (button.type = "button", node.addEventListener("click", () => downloadRdp(link, presets)), node.title = `Download Remote Desktop connection for ${link.name}`, node.setAttribute("aria-label", node.title)) : oversized ? rdpSizeButton(button, link.name) : clientUrl !== null ? (anchor2.href = clientUrl, node.title = `Open Remote Desktop Connection for ${link.name}`, node.setAttribute("aria-label", node.title)) : (anchor2.href = link.url, anchor2.target = "_blank", anchor2.rel = "noopener noreferrer", node.title = `Open ${link.name} in a new tab`, node.setAttribute("aria-label", node.title)), link.note && (node.title = `${node.title}
+    return isSsh ? attachSshAction(button, link, path) : template ? (button.type = "button", node.dataset.template = "true", node.addEventListener("click", () => askForVariables(link, node)), node.title = `Open ${link.name} (asks for ${templateNames(link.url).join(", ")})`, node.setAttribute("aria-label", node.title)) : download ? (button.type = "button", node.addEventListener("click", () => downloadRdp(link, presets)), node.title = `Download Remote Desktop connection for ${link.name}`, node.setAttribute("aria-label", node.title)) : oversized ? rdpSizeButton(button, link.name) : clientUrl !== null ? (anchor2.href = clientUrl, node.title = `Open Remote Desktop Connection for ${link.name}`, node.setAttribute("aria-label", node.title)) : (anchor2.href = link.url, anchor2.target = "_blank", anchor2.rel = "noopener noreferrer", node.title = `Open ${link.name} in a new tab`, node.setAttribute("aria-label", node.title)), link.note && (node.title = `${node.title}
 ${link.note}`), node;
   }
   function linkNode(link, className, path) {
@@ -2926,41 +3012,6 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     dismiss.type = "button", dismiss.addEventListener("click", () => {
       rememberTeam(current), refreshAddedLinks = null, box.remove();
     }), box.append(show, dismiss, details), noticeArea().append(box);
-  }
-
-  // src/ui/views/open.js
-  function openDestination2(item, path) {
-    let result = openDestination(item, { presets: presetsForDestination(path), launchMode: rdpLaunchMode });
-    if (result === "ask") return askForVariables(item);
-    if (result === "rdp-too-large") return showRdpSizeNotice();
-    result !== "skipped" && noteOpened(item);
-  }
-  function openLinks2(items, label, { confirm = !0, question = null, extra = "" } = {}) {
-    let result = openLinks(items, label, { confirm, question, extra, ask: confirmed, onOpened: noteOpened });
-    return result ? showOpenAllNotice(result.message, result.isError) : null;
-  }
-  function openAll(sunIndex, planetIndex) {
-    let planet = groups[sunIndex]?.links[planetIndex];
-    return planet ? isGroup(planet) ? openLinks2(planet.moons, planet.name) : openLinks2(
-      [planet, ...planet.moons],
-      planet.name,
-      { question: (count) => `Open ${count} tabs for ${planet.name} and its moons?` }
-    ) : null;
-  }
-  function openAllFavorites() {
-    return openLinks2(favoriteItems().map((entry) => entry.item), "your favorites");
-  }
-  function routineItems(routine) {
-    let items = [], missing = 0;
-    for (let link of routine.links) {
-      let path = pathsForKey(groups, link.key)[0], item = path && itemAt(groups, path);
-      item && !isGroup(item) ? items.push({ path, item }) : missing++;
-    }
-    return { items, missing };
-  }
-  function runRoutine(routine) {
-    let { items, missing } = routineItems(routine), extra = missing ? ` ${counted(missing, "link")} in this routine ${missing === 1 ? "is" : "are"} no longer on the map.` : "";
-    return items.length ? openLinks2(items.map((entry) => entry.item), routine.name, { confirm: !1, extra }) : showOpenAllNotice(`${routine.name} has no links on the map.${extra}`, !0);
   }
 
   // src/ui/notices/routine-offer.js
@@ -3818,6 +3869,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   }
   function addressText(item) {
     if (isGroup(item)) return "";
+    if (item.type === "ssh") return sshAddress(item);
     if (item.type === "rdp") return item.host;
     try {
       let url = new URL(item.url);
@@ -4005,7 +4057,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     let current = guardEditorImport(), known = pack.links.filter((link) => pathsForKey(groups, destinationKey(link)).length), fresh = pack.links.filter((link) => !pathsForKey(groups, destinationKey(link)).length);
     menuContent.append(element("p", "import-merge-summary", `${counted(pack.links.length, "link")}: ${counted(fresh.length, "new link")} to add${known.length ? `, ${known.length} already on your map` : ""}.`));
     let list = element("ul", "rdp-batch-list");
-    pack.links.forEach((link) => list.append(element("li", "", `${link.name} → ${link.type === "rdp" ? link.host : link.url}${known.includes(link) ? " (already on your map)" : ""}`))), menuContent.append(list);
+    pack.links.forEach((link) => list.append(element("li", "", `${link.name} → ${destinationText(link)}${known.includes(link) ? " (already on your map)" : ""}`))), menuContent.append(list);
     let target = element("label", "editor-field");
     target.append(element("span", "", "Add new links to"));
     let select = document.createElement("select");
@@ -4016,8 +4068,8 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       let item = element("option", "", `${sun.name} (as planets)`);
       item.value = String(index), select.append(item);
     }), target.append(select), menuContent.append(target);
-    let withRoutine = null;
-    if (pack.routine) {
+    let withRoutine = null, routineLinks = pack.links.filter((link) => link.type !== "ssh");
+    if (pack.routine && routineLinks.length) {
       let row = element("label", "editor-check");
       withRoutine = document.createElement("input"), withRoutine.type = "checkbox", withRoutine.checked = !0, withRoutine.setAttribute("aria-label", "Also add the routine"), row.append(withRoutine, element("span", "", `Also add the routine “${pack.routine.name}”`)), menuContent.append(row);
     }
@@ -4040,7 +4092,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
         for (let n = 2; taken.has(name.toLocaleLowerCase()); n++) name = `${pack.routine.name} ${n}`;
         nextRoutines = [...routines, {
           name,
-          links: pack.links.map((link) => ({ key: destinationKey(link), name: link.name })),
+          links: routineLinks.map((link) => ({ key: destinationKey(link), name: link.name })),
           ...pack.routine.schedule ? { schedule: pack.routine.schedule } : {}
         }];
       }
@@ -4097,7 +4149,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       let block = element("fieldset", "routine-sun");
       block.append(element("legend", "", `${sun.name}${sun.team ? " (team)" : ""}`)), sun.links.forEach((planet) => {
         [[planet, planet.name], ...planet.moons.map((moon) => [moon, `${planet.name} → ${moon.name}`])].forEach(([item, label]) => {
-          if (isGroup(item)) return;
+          if (isGroup(item) || item.type === "ssh") return;
           let key = destinationKey(item);
           seen.has(key) || (seen.add(key), block.append(routineCheckbox(item, `${label}${item.type === "rdp" ? " (Remote Desktop, not opened)" : ""}`, key, chosen.has(key))));
         });
@@ -4124,7 +4176,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     }, "editor-danger")), form.append(actions), form.addEventListener("submit", (event) => {
       event.preventDefault();
       let boxes = [.../** @type {NodeListOf<HTMLInputElement>} */
-      choices.querySelectorAll("input:checked")], picked = new Map(boxes.map((box) => [box.value, box.dataset.name])), links = routine.links.filter((link) => picked.has(link.key));
+      choices.querySelectorAll("input:checked")], picked = new Map(boxes.map((box) => [box.value, box.dataset.name])), links = routine.links.filter((link) => link.key.startsWith("ssh:") || picked.has(link.key));
       for (let [key, linkName] of picked)
         links.some((link) => link.key === key) || links.push({ key, name: linkName });
       if (!links.length) return editorError("Choose at least one link for this routine.");
@@ -4146,13 +4198,13 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   }
   function findResult(match) {
     if (modes.inEditMode() && match.indices) return editFindResult(match);
-    let group = match.kind === "Group", isRdp = match.destination?.type === "rdp", presets = isRdp ? presetsForDestination(match.indices) : [], download = isRdp && rdpLaunchMode === "download", clientUrl = isRdp && !download ? rdpLaunchUrl(match.destination, presets) : null, oversized = isRdp && !download && clientUrl === null, template = match.destination && !group && !isRdp && templateNames(match.destination.url).length > 0, node = (
+    let group = match.kind === "Group", isSsh = match.destination?.type === "ssh", isRdp = match.destination?.type === "rdp", presets = isRdp ? presetsForDestination(match.indices) : [], download = isRdp && rdpLaunchMode === "download", clientUrl = isRdp && !download ? rdpLaunchUrl(match.destination, presets) : null, oversized = isRdp && !download && clientUrl === null, template = match.destination && !group && match.destination.type === void 0 && templateNames(match.destination.url).length > 0, node = (
       /** @type {HTMLAnchorElement & HTMLButtonElement} */
-      element(match.id || group || download || template || oversized ? "button" : "a", "find-item")
+      element(match.id || group || isSsh || download || template || oversized ? "button" : "a", "find-item")
     );
     (match.id || group) && node.classList.add("find-navigate"), match.id ? (node.type = "button", node.addEventListener("click", () => {
       location.hash = `group/${encodeURIComponent(match.id)}`;
-    })) : group ? (node.type = "button", node.addEventListener("click", () => openGroup(match.indices[0], match.indices[1]))) : template ? (node.type = "button", node.dataset.template = "true", node.addEventListener("click", () => askForVariables(match.destination, node))) : download ? (node.type = "button", node.addEventListener("click", () => downloadRdp(match.destination, presets)), node.title = `Download Remote Desktop connection for ${match.name}`) : oversized ? rdpSizeButton(node, match.name) : clientUrl !== null ? (node.href = clientUrl, node.title = `Open Remote Desktop Connection for ${match.name}`) : (node.href = match.destination.url, node.target = "_blank", node.rel = "noopener noreferrer"), match.indices && !group && (node.dataset.destination = match.indices.join(":")), node.append(element("span", "find-kind", match.kind), findCopy(match));
+    })) : group ? (node.type = "button", node.addEventListener("click", () => openGroup(match.indices[0], match.indices[1]))) : isSsh ? attachSshAction(node, match.destination, match.indices) : template ? (node.type = "button", node.dataset.template = "true", node.addEventListener("click", () => askForVariables(match.destination, node))) : download ? (node.type = "button", node.addEventListener("click", () => downloadRdp(match.destination, presets)), node.title = `Download Remote Desktop connection for ${match.name}`) : oversized ? rdpSizeButton(node, match.name) : clientUrl !== null ? (node.href = clientUrl, node.title = `Open Remote Desktop Connection for ${match.name}`) : (node.href = match.destination.url, node.target = "_blank", node.rel = "noopener noreferrer"), match.indices && !group && (node.dataset.destination = match.indices.join(":")), node.append(element("span", "find-kind", match.kind), findCopy(match));
     let arrow = element("span", "find-arrow");
     return arrow.append(icon(match.id || group ? "arrow-right" : download ? "download" : "external-link")), node.append(arrow), node;
   }
@@ -4319,7 +4371,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     let hub = tagPath(element("div", "detail-hub"), "sun", sunIndex);
     hub.tabIndex = 0, hub.setAttribute("role", "group"), hub.setAttribute("aria-label", `${group.name} sun`), modes.inEditMode() || hub.setAttribute("aria-keyshortcuts", "E"), group.icon && hub.append(element("span", "hub-icon", group.icon)), hub.append(element("span", "detail-hub-name", group.name)), hub.append(element("span", "detail-hub-sub", counted(group.links.length, "planet"))), group.team && hub.append(element("span", "team-mark", "TEAM")), stage.append(hub), visible.forEach((link, i) => stage.append(planetNode(link, "detail", points[i], 640, i, sunIndex)));
     let note = element("p", "detail-note", modes.inEditMode() ? "Edit mode is on. Drag a planet or moon to move or reorder it; links stay closed until you turn Edit mode off." : group.links.some((link) => link.type === "rdp") ? rdpLaunchMode === "client" ? "Select a lab to open Remote Desktop Connection with its target loaded. Your browser may ask to open the helper." : "Select a lab to download its Remote Desktop connection file. Open the file on Windows to connect." : "Select a planet to open its destination in a new tab.");
-    !modes.inEditMode() && group.links.some(isGroup) && (note.textContent = "Hover over a group planet to see its links. Click it to keep them open. Select a linked planet to open its destination."), app.append(top, heading, stage, note);
+    !modes.inEditMode() && group.links.some((planet) => planet.type === "ssh" || planet.moons.some((moon) => moon.type === "ssh")) && (note.textContent = "Select an SSH link to request a connection in Windows Terminal."), !modes.inEditMode() && group.links.some(isGroup) && (note.textContent = "Hover over a group planet to see its links. Click it to keep them open. Select a linked planet to open its destination."), app.append(top, heading, stage, note);
     let openAllRow = openAllActions(group, sunIndex);
     if (openAllRow && app.append(openAllRow), group.links.length > visible.length) {
       let more = element("section", "more-links");
@@ -4758,12 +4810,12 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     let current = guardEditorImport();
     if (menuContent.append(element("p", "", item.name)), sourceKind === "planet" && kind === "sun") {
       let planet = item.links[0];
-      menuContent.append(element("p", "", isGroup(planet) ? "The group becomes the first planet in a new sun and keeps all its links." : "The shared planet becomes the first planet in a new sun. Its destination and moons stay with it.")), isGroup(planet) || menuContent.append(element("p", "", `Planet destination: ${planet.host || planet.url}`));
+      menuContent.append(element("p", "", isGroup(planet) ? "The group becomes the first planet in a new sun and keeps all its links." : "The shared planet becomes the first planet in a new sun. Its destination and moons stay with it.")), isGroup(planet) || menuContent.append(element("p", "", `Planet destination: ${destinationText(planet)}`));
     }
     if (kind === "sun") {
       let moons = item.links.reduce((sum, planet) => sum + planet.moons.length, 0);
       menuContent.append(element("p", "", `${counted(item.links.length, "planet")} · ${counted(moons, "moon")}`));
-    } else kind === "planet" ? menuContent.append(element("p", "", isGroup(item) ? item.moons.length ? counted(item.moons.length, "link") : "No links yet" : `${counted(item.moons.length, "moon")} · ${item.host || item.url}`)) : menuContent.append(element("p", "", item.host || item.url));
+    } else kind === "planet" ? menuContent.append(element("p", "", isGroup(item) ? item.moons.length ? counted(item.moons.length, "link") : "No links yet" : `${counted(item.moons.length, "moon")} · ${destinationText(item)}`)) : menuContent.append(element("p", "", destinationText(item)));
     let destination = kind === "sun" ? "the Galaxy" : kind === "planet" ? `${groups[sunIndex].name} sun` : `${groups[sunIndex].name} sun → ${groups[sunIndex].links[planetIndex].name} planet`;
     menuContent.append(element("p", "", `Add to ${destination}. Existing links will remain.`));
     let actions = editorActions();
@@ -4796,14 +4848,49 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     type.append(element("span", "", fieldName));
     let select = document.createElement("select");
     select.setAttribute("aria-label", fieldName);
-    let kinds = [["web", "Website"], ["rdp", "Windows Remote Desktop"]];
+    let kinds = [["web", "Website"], ["rdp", "Windows Remote Desktop"], ["ssh", "SSH"]];
     allowGroup && kinds.push(["group", "Group (no link)"]);
     for (let [value, label] of kinds) {
       let option = element("option", "", label);
       option.value = value, select.append(option);
     }
     select.value = destination.type || "web", type.append(select);
-    let url = editorField("Destination URL", destination.url || "", "url"), host = editorField("Computer name or IP address", destination.host || ""), rdpProfile = destination.rdpProfile || null, profileNote = element("p", "data-source", rdpProfile ? "Custom .rdp settings are saved with this link." : "No custom .rdp settings are saved."), settingsField = element("label", "editor-field");
+    let url = editorField("Destination URL", destination.url || "", "url"), host = editorField("Computer name or IP address", destination.type === "rdp" ? destination.host : ""), sshHost = editorField("SSH host", destination.type === "ssh" ? destination.host : ""), username = editorField("SSH username (optional)", destination.username ?? ""), port = editorField("SSH port (optional)", destination.port ?? "");
+    port.input.inputMode = "numeric";
+    let preview = editorField("SSH command", "");
+    preview.input.readOnly = !0;
+    let sshStatus = element("p", "data-source");
+    sshStatus.setAttribute("role", "status");
+    let sshFields = () => {
+      let rawPort = port.input.value.trim();
+      return {
+        host: sshHost.input.value,
+        username: username.input.value,
+        ...rawPort ? { port: /^[0-9]+$/.test(rawPort) ? Number(rawPort) : rawPort } : {}
+      };
+    }, copyCommand = editorButton("Copy SSH command", async () => {
+      let command = preview.input.value;
+      if (command)
+        try {
+          await navigator.clipboard.writeText(command), preview.input.value === command && (sshStatus.textContent = "SSH command copied.");
+        } catch {
+          if (preview.input.value !== command) return;
+          preview.input.focus(), preview.input.select(), sshStatus.textContent = "The browser blocked clipboard access. Press Ctrl+C or Command+C to copy the selected command.";
+        }
+    }), sshGroup = element("div", "editor-form ssh-fields");
+    sshGroup.append(sshHost.wrapper, username.wrapper, port.wrapper, preview.wrapper, copyCommand, sshStatus);
+    let updateCommand = () => {
+      sshStatus.textContent = "";
+      try {
+        preview.input.value = sshCommand(validSshFields(sshFields(), "This link"));
+      } catch (error) {
+        preview.input.value = "", (sshHost.input.value || username.input.value || port.input.value) && (sshStatus.textContent = /** @type {Error} */
+        error.message);
+      }
+      copyCommand.disabled = !preview.input.value;
+    };
+    sshGroup.addEventListener("input", updateCommand);
+    let rdpProfile = destination.rdpProfile || null, profileNote = element("p", "data-source", rdpProfile ? "Custom .rdp settings are saved with this link." : "No custom .rdp settings are saved."), settingsField = element("label", "editor-field");
     settingsField.append(element("span", "", "Connection settings"));
     let settingsSelect = document.createElement("select");
     settingsSelect.setAttribute("aria-label", "Connection settings"), settingsField.append(settingsSelect);
@@ -4830,7 +4917,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
           }
       }), input.click();
     }), update = () => {
-      url.wrapper.hidden = select.value !== "web", host.wrapper.hidden = select.value !== "rdp", profileNote.hidden = select.value !== "rdp", importRdp.hidden = select.value !== "rdp", settingsField.hidden = select.value !== "rdp", favorite.hidden = select.value === "group", url.input.disabled = select.value !== "web";
+      url.wrapper.hidden = select.value !== "web", host.wrapper.hidden = select.value !== "rdp", sshGroup.hidden = select.value !== "ssh", sshGroup.hidden || updateCommand(), profileNote.hidden = select.value !== "rdp", importRdp.hidden = select.value !== "rdp", settingsField.hidden = select.value !== "rdp", favorite.hidden = select.value === "group", url.input.disabled = select.value !== "web";
     };
     select.addEventListener("change", update);
     let note = editorField("Note", destination.note || "", "textarea");
@@ -4838,13 +4925,14 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     let tags = editorField("Tags", (destination.tags || []).join(", "));
     tags.input.placeholder = "For example: prod, windows", tags.input.setAttribute("aria-label", "Tags"), tags.wrapper.append(element("small", "editor-hint", "Separate tags with commas. Find tagged links with #tag in Quick find."));
     let favorite = element("label", "editor-check"), favoriteInput = document.createElement("input");
-    return favoriteInput.type = "checkbox", favoriteInput.checked = destination.favorite === !0, favorite.append(favoriteInput, element("span", "", "Favorite (shown at the top of the Galaxy)")), url.wrapper.append(element("small", "editor-hint", "Use {name} for a part that changes, such as https://jira.example.com/browse/{ticket}; Orbit asks for it when you open the link.")), form.append(type, url.wrapper, host.wrapper, settingsField, profileNote, importRdp, note.wrapper, tags.wrapper, favorite), update(), () => {
+    return favoriteInput.type = "checkbox", favoriteInput.checked = destination.favorite === !0, favorite.append(favoriteInput, element("span", "", "Favorite (shown at the top of the Galaxy)")), url.wrapper.append(element("small", "editor-hint", "Use {name} for a part that changes, such as https://jira.example.com/browse/{ticket}; Orbit asks for it when you open the link.")), form.append(type, url.wrapper, host.wrapper, settingsField, profileNote, importRdp, sshGroup, note.wrapper, tags.wrapper, favorite), update(), () => {
       let extras = {
         ...tags.input.value.trim() ? { tags: tags.input.value } : {},
         ...favoriteInput.checked && select.value !== "group" ? { favorite: !0 } : {},
         ...note.input.value.trim() ? { note: note.input.value } : {}
       };
       if (select.value === "group") return { type: "group", ...extras };
+      if (select.value === "ssh") return { type: "ssh", ...sshFields(), ...extras };
       let choice = settingsSelect.value, keepProfile = rdpProfile && choice !== "none" ? { rdpProfile } : {}, preset = choice.startsWith("preset:") ? { rdpPreset: choice.slice(7) } : {};
       return select.value === "rdp" ? { type: "rdp", host: host.input.value.trim(), ...keepProfile, ...preset, ...extras } : { url: url.input.value.trim(), ...extras };
     };
@@ -4880,7 +4968,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     let byUrl = /* @__PURE__ */ new Map();
     return groups.forEach((sun, sunIndex) => sun.links.forEach((planet, planetIndex) => {
       [[planet, [sunIndex, planetIndex]], ...planet.moons.map((moon, moonIndex) => [moon, [sunIndex, planetIndex, moonIndex]])].forEach(([item, path]) => {
-        isGroup(item) || item.type === "rdp" || templateNames(item.url).length || (byUrl.has(item.url) || byUrl.set(item.url, []), byUrl.get(item.url).push({ item, path }));
+        item.type !== void 0 || templateNames(item.url).length || (byUrl.has(item.url) || byUrl.set(item.url, []), byUrl.get(item.url).push({ item, path }));
       });
     })), byUrl;
   }
@@ -4891,7 +4979,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       return;
     }
     let byUrl = webLinksByUrl();
-    menuContent.append(element("p", "", `Orbit asks each website address in your map (${byUrl.size} in all) whether it answers. Remote Desktop links are not checked. Nothing is sent anywhere except to those sites.`));
+    menuContent.append(element("p", "", `Orbit asks each website address in your map (${byUrl.size} in all) whether it answers. Nothing is sent anywhere except to those sites.`));
     let status = element("p", "link-check-status");
     status.setAttribute("role", "status");
     let results = element("div", "link-check-results"), panelActive = () => modes.overlayIs("menuEditor") && menuContent.contains(header), start2 = editorButton("Start check", () => runLinkCheck(status, results, start2, panelActive), "editor-primary");
@@ -4933,7 +5021,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   function showDuplicates() {
     editorHeader("Find duplicates", nav.showSunList);
     let duplicates = duplicateGroups(groups);
-    if (menuContent.append(element("p", "", "Links that point to the same address or Remote Desktop computer. A copy you made on purpose shows here too; nothing is changed unless you edit or remove an item.")), !duplicates.length) {
+    if (menuContent.append(element("p", "", "Website, Remote Desktop, and SSH links with matching destinations. A copy you made on purpose shows here too; nothing is changed unless you edit or remove an item.")), !duplicates.length) {
       menuContent.append(element("p", "editor-note", "No duplicates found."));
       return;
     }
@@ -5253,7 +5341,7 @@ ${preset.settings}`, `the ${preset.name} preset`);
     let sun = groups[path[0]], planet = sun.links[path[1]], item = itemAt(groups, path), isMoon = path.length === 3;
     if (!item) return showTeamSun(path[0]);
     editorHeader(`${item.name} (team)`, () => isMoon ? showTeamItem(path.slice(0, 2)) : showTeamSun(path[0]), path), menuContent.append(element("p", "", `${sun.name} sun${isMoon ? ` → ${planet.name} planet` : ""} · read-only team ${isMoon ? "moon" : "planet"}`));
-    let group = isGroup(item), summary = group ? item.moons.length ? counted(item.moons.length, "link") : "No links yet" : item.type === "rdp" ? `Remote Desktop: ${item.host}` : item.url;
+    let group = isGroup(item), summary = group ? item.moons.length ? counted(item.moons.length, "link") : "No links yet" : item.type === "rdp" ? `Remote Desktop: ${item.host}` : item.type === "ssh" ? `SSH: ${destinationText(item)}` : item.url;
     menuContent.append(element("p", "data-source", summary)), item.tags?.length && menuContent.append(tagChips(item.tags));
     let favorite = isFavorite(item, sun);
     group || editorActions().append(editorButton(favorite ? "Remove from favorites" : "Add to favorites", () => {
@@ -5386,7 +5474,7 @@ ${preset.settings}`, `the ${preset.name} preset`);
         ...readDestination(),
         moons: isNew ? [] : next[sunIndex].links[planetIndex].moons
       };
-      !isNew && isGroup(value) && !isGroup(planet) && !confirmed(`${planet.name} will become a group and lose its link ${planet.type === "rdp" ? planet.host : planet.url}. Continue?`) || (isNew ? next[sunIndex].links.push(value) : next[sunIndex].links[planetIndex] = { ...value, planetId: next[sunIndex].links[planetIndex].planetId }, applyEditorChange(next, () => showPlanetEditor(
+      !isNew && isGroup(value) && !isGroup(planet) && !confirmed(`${planet.name} will become a group and lose its link ${destinationText(planet)}. Continue?`) || (isNew ? next[sunIndex].links.push(value) : next[sunIndex].links[planetIndex] = { ...value, planetId: next[sunIndex].links[planetIndex].planetId }, applyEditorChange(next, () => showPlanetEditor(
         sunIndex,
         isNew ? next[sunIndex].links.length - 1 : planetIndex
       ), { label: `${isNew ? "Added" : "Saved"} planet ${value.name}` }));
@@ -5661,7 +5749,7 @@ ${preset.settings}`, `the ${preset.name} preset`);
       /** @type {HTMLElement | null} */
       event.target.closest("[data-destination]")
     ) : null;
-    if (!node || event.defaultPrevented || node.dataset.template || node.dataset.rdpTooLarge) return;
+    if (!node || event.defaultPrevented || node.dataset.ssh || node.dataset.template || node.dataset.rdpTooLarge) return;
     let path = (
       /** @type {string} */
       node.dataset.destination.split(":").map(Number)

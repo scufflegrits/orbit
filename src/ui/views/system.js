@@ -92,6 +92,10 @@ export function renderDetail(group) {
       ? 'Select a lab to open Remote Desktop Connection with its target loaded. Your browser may ask to open the helper.'
       : 'Select a lab to download its Remote Desktop connection file. Open the file on Windows to connect.'
     : 'Select a planet to open its destination in a new tab.');
+  if (!modes.inEditMode() && group.links.some((/** @type {import('../../core/types.js').Planet} */ planet) =>
+    planet.type === 'ssh' || planet.moons.some(moon => moon.type === 'ssh'))) {
+    note.textContent = 'Select an SSH link to request a connection in Windows Terminal.';
+  }
   if (!modes.inEditMode() && group.links.some(isGroup)) {
     note.textContent = 'Hover over a group planet to see its links. Click it to keep them open. Select a linked planet to open its destination.';
   }

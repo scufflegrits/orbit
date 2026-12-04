@@ -1,6 +1,6 @@
 // Read-only team screens (2.2.1 tools.js): view a team sun, planet, or moon, and copy it into the personal map.
 // Moved in rewrite phase 6b.
-import { isGroup, itemAt } from '../../../core/destination.js';
+import { destinationText, isGroup, itemAt } from '../../../core/destination.js';
 import * as mapOps from '../../../core/map-ops.js';
 import { store } from '../../../state/page-store.js';
 import { counted, descriptionNode, element, tagChips } from '../../dom.js';
@@ -57,7 +57,7 @@ export function showTeamItem(path) {
   menuContent.append(element('p', '', `${sun.name} sun${isMoon ? ` → ${planet.name} planet` : ''} · read-only team ${isMoon ? 'moon' : 'planet'}`));
   const group = isGroup(item);
   const summary = group ? (item.moons.length ? counted(item.moons.length, 'link') : 'No links yet')
-    : item.type === 'rdp' ? `Remote Desktop: ${item.host}` : item.url;
+    : item.type === 'rdp' ? `Remote Desktop: ${item.host}` : item.type === 'ssh' ? `SSH: ${destinationText(item)}` : item.url;
   menuContent.append(element('p', 'data-source', summary));
   if (item.tags?.length) menuContent.append(tagChips(item.tags));
   const favorite = isFavorite(item, sun);

@@ -12,6 +12,7 @@ import { askForVariables } from '../dialogs/placeholder.js';
 import { modes } from '../page-modes.js';
 import { rdpSizeButton } from '../notices/area.js';
 import { rdpLaunchMode, showSiteIcons } from '../page.js';
+import { attachSshAction } from './open.js';
 import { presetsForDestination } from '../team-map.js';
 
 /**
@@ -19,7 +20,7 @@ import { presetsForDestination } from '../team-map.js';
  * @param {any} link
  */
 export function siteIcon(link) {
-  if (!showSiteIcons || link.type === 'rdp') return null;
+  if (!showSiteIcons || link.type !== undefined) return null;
   let origin;
   try { origin = new URL(link.url.replace(PLACEHOLDER, 'x')).origin; } catch { return null; }
   const image = document.createElement('img');
@@ -42,20 +43,23 @@ export function siteIcon(link) {
  * @returns {HTMLAnchorElement | HTMLButtonElement}
  */
 export function destinationNode(link, className, path) {
+  const isSsh = link.type === 'ssh';
   const isRdp = link.type === 'rdp';
   const presets = isRdp ? presetsForDestination(path) : [];
   const download = isRdp && rdpLaunchMode === 'download';
   const clientUrl = isRdp && !download ? rdpLaunchUrl(link, presets) : null;
   const oversized = isRdp && !download && clientUrl === null;
   // A link with {placeholders} asks for their values before it opens.
-  const template = !isRdp && templateNames(link.url).length > 0;
-  const node = /** @type {HTMLAnchorElement | HTMLButtonElement} */ (element(download || template || oversized ? 'button' : 'a', className, link.name));
+  const template = link.type === undefined && templateNames(link.url).length > 0;
+  const node = /** @type {HTMLAnchorElement | HTMLButtonElement} */ (element(isSsh || download || template || oversized ? 'button' : 'a', className, link.name));
   if (path) node.dataset.destination = path.join(':');
   const icon = siteIcon(link);
   if (icon) node.prepend(icon);
   const button = /** @type {HTMLButtonElement} */ (node);
   const anchor = /** @type {HTMLAnchorElement} */ (node);
-  if (template) {
+  if (isSsh) {
+    attachSshAction(button, link, path);
+  } else if (template) {
     button.type = 'button';
     node.dataset.template = 'true';
     node.addEventListener('click', () => askForVariables(link, node));

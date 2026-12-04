@@ -7,6 +7,7 @@ Options:
 """
 
 import argparse
+import ipaddress
 import json
 import re
 from pathlib import Path
@@ -25,6 +26,40 @@ def validate_workspace_id(value):
         raise ValueError(f"Invalid workspace id {value!r}; use a unique lowercase slug of up to 40 characters, other than main or unreadable")
 
 
+# Match JavaScript String.trim for SSH fields read by the browser.
+SSH_WHITESPACE = "\t\n\v\f\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+
+
+def validate_ssh_fields(value, label):
+    host = value.get("host")
+    host = host.strip(SSH_WHITESPACE) if isinstance(host, str) else ""
+    dns_label = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+    alias = r"[a-zA-Z0-9](?:[a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?"
+    valid_host = False
+    if host and len(host) <= 253:
+        if re.fullmatch(r"[0-9.]+", host):
+            try:
+                valid_host = str(ipaddress.IPv4Address(host)) == host
+            except ipaddress.AddressValueError:
+                pass
+        else:
+            valid_host = bool(re.fullmatch(alias, host) or all(
+                re.fullmatch(dns_label, part) for part in host.removesuffix(".").split(".")))
+    if not valid_host:
+        raise ValueError(f"{label} needs an SSH hostname, IPv4 address, or alias")
+    if "username" in value:
+        username = value["username"]
+        if not isinstance(username, str):
+            raise ValueError(f"{label} has an invalid SSH username")
+        username = username.strip(SSH_WHITESPACE)
+        if username and not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}", username):
+            raise ValueError(f"{label} has an invalid SSH username")
+    if "port" in value:
+        port = value["port"]
+        if type(port) not in (int, float) or not 1 <= port <= 65535 or int(port) != port:
+            raise ValueError(f"{label} needs an SSH port from 1 to 65535")
+
+
 def validate_workspace_map(data, label):
     if not isinstance(data, dict) or not isinstance(data.get("groups"), list):
         raise ValueError(f'{label} needs a "groups" array')
@@ -36,6 +71,8 @@ def validate_workspace_map(data, label):
         if kind == "group":
             if not allow_group:
                 raise ValueError(f"{label}: {place} cannot be a group")
+        elif kind == "ssh":
+            validate_ssh_fields(value, f"{label}: {place}")
         elif kind == "rdp":
             host = value.get("host", "")
             match = re.fullmatch(r"([^:]+)(?::([0-9]{1,5}))?", host) if isinstance(host, str) else None

@@ -2,6 +2,10 @@
 
 What changed in each version of Orbit, newest first. Your version is shown in Settings → About.
 
+## Unreleased
+
+- **SSH links.** Planets and moons can open a Windows Terminal session after you confirm the destination in a native dialog. The editor can also copy the SSH command for manual use. SSH links require this build or later when saved or shared in a map.
+
 ## 3.2.0 — 2026-11-27
 
 ### New

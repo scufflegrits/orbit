@@ -6,12 +6,12 @@ Use the [architecture update prompt](architecture-update.md) when a change affec
 
 ## Runtime and integrations
 
-Either launch path loads the same page and committed JavaScript bundle. The local server also serves a team map when configured and handles link checks. Orbit opens web destinations in the browser. For Remote Desktop, it can download an `.rdp` file or hand off an `orbit-rdp://` URL to the installed Windows helper, which invokes Remote Desktop Connection.
+Either launch path loads the same page and committed JavaScript bundle. The local server also serves a team map when configured and handles link checks. Orbit opens web destinations in the browser. For Remote Desktop, it can download an `.rdp` file or hand off an `orbit-rdp://` URL to the installed Windows helper, which invokes Remote Desktop Connection. An individual SSH link hands off an `orbit-ssh://` URL to a separate Windows helper. The helper validates the request and asks the Windows user to confirm before it opens a Terminal tab running system OpenSSH.
 
 ```mermaid
 ---
 config:
-  # Compared with ELK, Dagre keeps the runtime diagram shorter.
+  # Dagre separates the two launch sources and keeps the SSH flow on the right.
   layout: dagre
   # Use a light palette inside the backing group.
   theme: base
@@ -31,6 +31,8 @@ flowchart TB
     WEB_DESTINATION["Web destination"]
     RDP_DOWNLOAD["Downloaded .rdp file"]
     RDP_HELPER["Windows RDP helper"]
+    SSH_HELPER["Windows SSH helper"]
+    TERMINAL["Windows Terminal and OpenSSH"]
 
     LOCAL_FILES -->|"Open index.html directly"| ORBIT_PAGE
     LOOPBACK_SERVER <-->|"HTTP: page, JSON, and link checks"| ORBIT_PAGE
@@ -38,13 +40,15 @@ flowchart TB
     ORBIT_PAGE -->|"Open URL"| WEB_DESTINATION
     ORBIT_PAGE -->|"Download mode"| RDP_DOWNLOAD
     ORBIT_PAGE -->|"Client mode"| RDP_HELPER
+    ORBIT_PAGE -->|"SSH link activation"| SSH_HELPER
+    SSH_HELPER -->|"User confirms Connect"| TERMINAL
   end
 
   classDef groupCanvas fill:white,stroke:none
   class SG_CANVAS groupCanvas
 ```
 
-The release archive includes the browser assets, generated data, Python scripts, and Windows helper. Client mode checks the complete UTF-8 RDP profile, including the destination address, against the helper's 12,000-byte limit before handing off a link. Oversized settings remain available through Download mode. See the [page entry point](../index.html), [local server](../serve.py), [RDP launch service](../src/services/rdp-launch.js), and [release contents](RELEASING.md#what-goes-in-the-zip).
+The release archive includes the browser assets, generated data, Python scripts, and Windows helpers. Client mode checks the complete UTF-8 RDP profile, including the destination address, against the helper's 12,000-byte limit before handing off a link. Oversized settings remain available through Download mode. See the [page entry point](../index.html), [local server](../serve.py), [RDP launch service](../src/services/rdp-launch.js), [SSH payload](../src/core/ssh.js), [Windows SSH launcher](../windows/OrbitSshLauncher.ps1), and [release contents](RELEASING.md#what-goes-in-the-zip).
 
 The page loads its shared animation level from browser preferences before creating the optional Constellations background. The existing `orbit:animations` key stores `true` for Full, `calm` for Calm, or `false` for Off. Reading the preference does not write to storage. The page applies `data-motion` and the existing `data-animations` flag together. The backdrop uses one frame request at a time. Full schedules continuous frames, and Calm redraws when the pointer changes without advancing the stars. Off and device reduced motion suppress backdrop movement and pointer effects. Open menus and hidden tabs also suspend those effects. See the [preference reader](../src/state/prefs.js), [page state](../src/ui/page.js), [backdrop](../src/ui/backdrop/backdrop.js), and [animation checks](TEST_MATRIX.md#animation-levels).
 
@@ -92,7 +96,7 @@ See the [layer check](../scripts/check-layers.mjs) and [build script](../scripts
 
 ## Map and workspace model
 
-A workspace supplies one active personal map. Suns contain planets. A destination planet opens a website or an RDP connection. A group planet organizes its moons, which are destinations. A map can also carry routines and RDP presets. Visible team suns appear alongside the personal suns at runtime and stay out of saved personal maps.
+A workspace supplies one active personal map. Suns contain planets. A destination planet opens a website, Remote Desktop connection, or SSH session. A group planet organizes its moons, which are destinations. A map can also carry routines and RDP presets. Visible team suns appear alongside the personal suns at runtime and stay out of saved personal maps.
 
 ```mermaid
 ---
@@ -128,6 +132,8 @@ classDiagram
   PLANET <|-- GROUP_PLANET
   PLANET *-- "0..*" MOON
 ```
+
+An SSH destination stores a host and optional username and port. Its key uses the normalized host and preserves username case and whether a port was provided. Routines may retain imported SSH keys. Batch planning skips those keys even if their destinations have since been removed. See the [SSH field rules](../src/core/ssh.js), [destination keys](../src/core/destination.js), and [batch and routine opening](../src/ui/views/open.js).
 
 When a moon is removed, its parent planet receives a browser-local ID if it does not already have one. The ID follows that planet across edits, moves, and reloads. Undo restores the moon only if it can find one personal planet with that ID in the active workspace. Copies and portable exports omit these IDs. See the [validated map types](../src/core/types.js), [schema](../src/core/schema.js), [removal record](../src/ui/remove-item.js), and [map store](../src/state/store.js).
 

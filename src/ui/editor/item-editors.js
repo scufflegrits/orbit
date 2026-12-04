@@ -1,6 +1,6 @@
 // The editor's sun, planet, and moon forms.
 import * as mapOps from '../../core/map-ops.js';
-import { isGroup } from '../../core/destination.js';
+import { destinationText, isGroup } from '../../core/destination.js';
 import { confirmed } from '../dialogs/confirm.js';
 import { counted, element } from '../dom.js';
 import { team } from '../team-map.js';
@@ -171,7 +171,7 @@ export function showPlanetEditor(sunIndex, planetIndex) {
     const value = { name: name.input.value.trim(), ...readDestination(),
       moons: isNew ? [] : next[sunIndex].links[planetIndex].moons };
     if (!isNew && isGroup(value) && !isGroup(planet) &&
-        !confirmed(`${planet.name} will become a group and lose its link ${planet.type === 'rdp' ? planet.host : planet.url}. Continue?`)) return;
+        !confirmed(`${planet.name} will become a group and lose its link ${destinationText(planet)}. Continue?`)) return;
     if (isNew) next[sunIndex].links.push(value);
     else next[sunIndex].links[planetIndex] = { ...value, planetId: next[sunIndex].links[planetIndex].planetId };
     applyEditorChange(next, () => showPlanetEditor(sunIndex,

@@ -1,3 +1,4 @@
+import { sshAddress } from './ssh.js';
 // Quick find and the palette's matching (2.2.1 render.js). Pure: it takes the
 // combined map as a parameter instead of reading a global.
 import { isGroup } from './destination.js';
@@ -91,6 +92,7 @@ export function searchWords(text) {
  */
 export function addressText(item) {
   if (isGroup(item)) return '';
+  if (item.type === 'ssh') return sshAddress(item);
   if (item.type === 'rdp') return item.host;
   try {
     const url = new URL(item.url);

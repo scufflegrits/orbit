@@ -65,6 +65,7 @@ Orbit's default maps are files you can edit: `links.json` for Main and `workspac
 - `moons` is optional. Keep the surrounding `{"groups": [...]}` structure.
 - A **group planet** uses `"type": "group"`, a name and no address of its own, with its destinations in `"moons"`.
 - A **Windows Remote Desktop** link uses `type` and `host` instead of `url`: `{ "name": "lab1-server1", "type": "rdp", "host": "lab1-server1" }`. The **Labs** sun has examples; change their computer names to hosts on your network.
+- An **SSH** link uses `type: "ssh"` and `host`, with optional `username` and numeric `port`. For example, `{"name":"Build","type":"ssh","host":"192.0.2.40","username":"dev","port":2222}`.
 - If you open `index.html` directly, run `python3 sync.py` after editing these files, then refresh. With the local server, just refresh. Your browser edits take precedence until you use **Reset to file data**; the browser editor never writes these files.
 
 ### Default workspaces
@@ -92,6 +93,20 @@ The installer registers the same PowerShell executable that ran it. Running it a
 Then choose **Settings → Remote Desktop → Open mstsc.exe**. A host-only link uses `mstsc.exe /v:` with a credential prompt and creates no connection file. A link with imported profile settings writes a file under `%LOCALAPPDATA%\Orbit\Connections` and opens it for review in Remote Desktop Connection. Your browser may ask whether to open the external app. Orbit stores no credentials.
 
 Before reinstalling or uninstalling, the scripts save any existing `orbit-rdp` registry key as a uniquely named `.reg` file in `%LOCALAPPDATA%\Orbit` and print its path. If that backup fails, the script stops before changing the registration. To remove the launcher registration from that Windows account, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Uninstall-OrbitRdp.ps1`. The generated connection files and registry backups remain available for manual use. Signing the scripts is covered in [docs/RDP_SIGNING.md](docs/RDP_SIGNING.md).
+
+## Windows SSH helper
+
+Install Windows Terminal and the Windows OpenSSH Client, and enable the `wt.exe` app execution alias in Windows Settings. From the Orbit folder, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-OrbitSsh.ps1
+```
+
+You can use `pwsh.exe` with the same arguments. Run the installer again after updating Orbit. It backs up the previous Orbit SSH registration and launcher under `%LOCALAPPDATA%\OrbitSsh`. To remove the helper for your account, run `Uninstall-OrbitSsh.ps1` from the same folder with the same PowerShell flags.
+
+Choose **SSH** in a planet or moon editor and enter a DNS name, IPv4 address, or local SSH alias. Enter a username and port if you want to override your SSH configuration. Clicking the link requests Windows Terminal. The browser may ask to open PowerShell. Choose **Connect** in the Orbit SSH dialog each time. OpenSSH handles login and host-key checks. The editor's **Copy SSH command** works for any valid draft, including on another operating system.
+
+Orbit 3.2.0 cannot read maps containing SSH links. Export a whole-map backup before switching versions on the same browser origin. The older build can fall back to its bundled map and replace the active data on save or reset. Keep SSH links out of shared team files until their readers upgrade.
 
 ## Team map
 

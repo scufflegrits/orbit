@@ -3558,6 +3558,256 @@ def f46_planet_reveal(ctx):
     print(f"PASS F46 Planet reveal ({mode})")
 
 
+# ---- F47 SSH links ---------------------------------------------------------------
+
+def f47_ssh_links(ctx):
+    page, mode = ctx.page, ctx.mode
+    fresh(ctx)
+    prefix = "orbit-ssh://connect/v1/"
+    uri = prefix + "YnVpbGQuZXhhbXBsZS50ZXN0fERldnwyMjIy"
+    key = 'ssh:["build.example.test","Dev",2222]'
+    page.evaluate("""key => {
+        const groups = OrbitTest.groups();
+        const sun = groups.find(group => group.id === 'alpha');
+        sun.links.unshift({
+            name: 'Build SSH', type: 'ssh', host: 'build.example.test', username: 'Dev', port: 2222,
+            favorite: true, tags: ['ops'], note: 'Build access',
+            moons: [{ name: 'Deploy SSH', type: 'ssh', host: 'build-lab' }]
+        });
+        OrbitTest.saveMap(groups, { routines: [{name: 'Legacy SSH', links: [{key, name: 'Build SSH'}]}] });
+    }""", key)
+    page.reload(wait_until="load")
+    page.locator(".home-hub").first.wait_for()
+    page.evaluate("""() => {
+        window.__orbitSshHandoffs = [];
+        window.__sshRecentWrites = 0;
+        const write = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+            if (key.startsWith('orbit:recent')) window.__sshRecentWrites++;
+            return write.call(this, key, value);
+        };
+    }""")
+    favorite = page.locator(".quick-row").filter(has_text="Favorites").get_by_role("button", name="Connect to Build SSH with SSH")
+    favorite.click()
+    recent = page.locator(".quick-row").filter(has_text="Recent").get_by_role("button", name="Connect to Build SSH with SSH")
+    recent.press("Enter")
+    check(search(page, "build.example.test") == ["Build SSH"], f"{mode}: SSH host is indexed")
+    search(page, "Dev")
+    page.locator(".find-item").filter(has_text="Build SSH").click()
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
+    page.locator(".palette-input").fill("Build SSH")
+    page.keyboard.press("Enter")
+    check(page.evaluate("window.__orbitSshHandoffs") == [uri] * 4, f"{mode}: Favorites, Recent, search, and palette each hand off exactly once")
+    check(page.evaluate("window.__sshRecentWrites") == 4, f"{mode}: each handoff writes Recent once")
+
+    page.locator(".routine-chip").filter(has_text="Legacy SSH").click()
+    expect(page.locator("#open-all-notice")).to_contain_text("1 SSH link left out")
+    page.locator("#view-toggle").click()
+    page.locator(".list-link").filter(has_text="Deploy SSH").click()
+    check(page.evaluate("window.__orbitSshHandoffs").pop() == prefix + "YnVpbGQtbGFifHw", f"{mode}: List hands off a host-only moon")
+    page.locator("#edit-toggle").click()
+    page.locator(".list-link").filter(has_text="Build SSH").click()
+    expect(page.get_by_label("SSH host", exact=True)).to_have_value("build.example.test")
+    check(len(page.evaluate("window.__orbitSshHandoffs")) == 5, f"{mode}: Edit mode requests no launcher")
+    page.get_by_label("SSH host", exact=True).fill("192.0.2.40")
+    page.get_by_label("SSH port (optional)", exact=True).fill("2200")
+    expect(page.get_by_label("SSH command", exact=True)).to_have_value("ssh -l Dev -p 2200 192.0.2.40")
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: {writeText: async () => { throw Error('blocked'); }}
+    })""")
+    page.get_by_role("button", name="Copy SSH command").click()
+    expect(page.get_by_role("status").filter(has_text="blocked clipboard access")).to_be_visible()
+    preview = page.get_by_label("SSH command", exact=True)
+    check(preview.evaluate("el => el.selectionEnd - el.selectionStart === el.value.length"),
+          f"{mode}: the blocked clipboard leaves the command selected")
+    page.get_by_label("SSH port (optional)", exact=True).fill("65536")
+    expect(preview).to_have_value("")
+    expect(page.get_by_role("button", name="Copy SSH command")).to_be_disabled()
+    page.get_by_label("SSH port (optional)", exact=True).fill("2200")
+    kind = page.get_by_label("Kind", exact=True)
+    kind.select_option("web")
+    page.get_by_label("Destination URL").fill("https://example.test/")
+    kind.select_option("rdp")
+    page.get_by_label("Computer name or IP address").fill("rdp-lab")
+    kind.select_option("ssh")
+    expect(preview).to_have_value("ssh -l Dev -p 2200 192.0.2.40")
+    kind.select_option("group")
+    DISMISS_NEXT.add(page)
+    page.get_by_role("button", name="Save planet").click()
+    original = next(group for group in json.loads(saved_map(page))["groups"] if group["id"] == "alpha")["links"][0]
+    check(original["host"] == "build.example.test", f"{mode}: cancelling Group conversion leaves the saved link intact")
+    kind.select_option("ssh")
+    page.get_by_role("button", name="Save planet").click()
+    page.reload(wait_until="load")
+    check(page.evaluate("""() => {
+        const planet = OrbitTest.groups().find(g => g.id === 'alpha').links[0];
+        return planet.type === 'ssh' && planet.host === '192.0.2.40' && planet.port === 2200 &&
+            planet.username === 'Dev' && planet.favorite && planet.note === 'Build access' &&
+            planet.tags.includes('ops') && planet.moons[0].host === 'build-lab' && !('url' in planet);
+    }"""), f"{mode}: saved SSH fields and moons survive reload")
+    exported = page.evaluate("OrbitTest.captureDownload(OrbitTest.actions.exportMap)")
+    check("192.0.2.40" in json.dumps(exported), f"{mode}: the whole-map export includes SSH")
+    # Preserve a now-missing imported SSH routine reference through an editor save.
+    page.locator(".routine-chip").filter(has_text="Legacy SSH").click()
+    expect(page.locator("#open-all-notice")).to_contain_text("1 SSH link left out")
+    open_editor(page)
+    page.get_by_role("button", name="Routines", exact=True).click()
+    page.locator(".routine-row").filter(has_text="Legacy SSH").get_by_role("button", name="Edit", exact=True).click()
+    expect(page.locator(".routine-choice").filter(has_text="Build SSH")).to_have_count(0)
+    page.get_by_role("button", name="Save routine").click()
+    check(json.loads(saved_map(page))["routines"][0]["links"][0]["key"] == key,
+          f"{mode}: saving the routine keeps the inert SSH reference")
+    close_menu(page)
+
+    # Exercise the map views and the SSH-only and mixed Open all paths.
+    planet_uri = prefix + "MTkyLjAuMi40MHxEZXZ8MjIwMA"
+    moon_uri = prefix + "YnVpbGQtbGFifHw"
+    page.evaluate("""() => {
+        const groups = OrbitTest.groups();
+        const sun = groups.find(g => g.id === 'alpha');
+        sun.links.push(...Array.from({length: 5}, (_, i) => ({name: 'Overflow filler ' + i,
+          url: 'https://overflow.example.test/' + i})));
+        sun.links.push({name: 'Overflow SSH', type: 'ssh', host: 'build-lab'});
+        sun.links.push({name: 'Batch Group', type: 'group', moons: [
+          {name: 'Batch site', url: 'https://batch.example.test/'},
+          {name: 'Batch RDP', type: 'rdp', host: 'batch-host'},
+          {name: 'Batch SSH', type: 'ssh', host: 'batch-host'}
+        ]});
+        sun.links[1].moons.push({name: 'Lunar SSH', type: 'ssh', host: 'build-lab'});
+        OrbitTest.saveMap(groups);
+        window.__orbitSshHandoffs = [];
+        window.__sshWebTabs = [];
+        window.open = url => { window.__sshWebTabs.push(url); return {}; };
+        location.hash = 'group/alpha';
+    }""")
+    page.locator(".detail-satellite").filter(has_text="Build SSH").click()
+    page.locator(".detail-satellite").filter(has_text="Build SSH").hover()
+    page.locator(".moon-link").filter(has_text="Deploy SSH").click()
+    page.locator(".more-link").filter(has_text="Overflow SSH").click()
+    check(page.evaluate("window.__orbitSshHandoffs") == [planet_uri, moon_uri, moon_uri],
+          f"{mode}: System planet, moon and overflow each request the correct SSH URI")
+    page.locator(".open-all-row button").filter(has_text="Build SSH").click()
+    expect(page.locator("#open-all-notice")).to_contain_text("2 SSH links left out")
+    page.locator(".detail-satellite").filter(has_text="Build SSH").click(modifiers=["Shift"])
+    expect(page.locator("#open-all-notice")).to_contain_text("2 SSH links left out")
+    check(page.evaluate("window.__sshWebTabs") == [], f"{mode}: SSH-only batches open no tabs")
+    page.locator(".open-all-row button").filter(has_text="Batch Group").click()
+    expect(page.locator("#open-all-notice")).to_contain_text("1 Remote Desktop link left out. 1 SSH link left out.")
+    check(page.evaluate("window.__sshWebTabs") == ["https://batch.example.test/"] and
+          len(page.evaluate("window.__orbitSshHandoffs")) == 3, f"{mode}: mixed batch opens only the website")
+
+    page.locator(".back-link").click()
+    open_editor(page)
+    for index, web in enumerate((True, False)):
+        pack = {"format": "orbit-pack-v1", "name": f"SSH Pack {index}", "routine": {"name": f"Pack {index}"},
+                "links": [{"name": f"Pack SSH {index}", "type": "ssh", "host": f"pack{index}.example.test", "port": 2222}]}
+        if web:
+            pack["links"].append({"name": "Pack site", "url": "https://pack.example.test/"})
+        page.get_by_role("button", name="Link pack", exact=True).click()
+        page.get_by_label("Pack text").fill(json.dumps(pack))
+        page.get_by_role("button", name="Review pasted pack").click()
+        expect(page.get_by_text(f"Pack SSH {index} → pack{index}.example.test:2222", exact=True)).to_be_visible()
+        expect(page.get_by_label("Also add the routine")).to_have_count(int(web))
+        page.get_by_role("button", name="Add to my map").click()
+    saved = json.loads(saved_map(page))
+    check([routine["name"] for routine in saved["routines"]] == ["Legacy SSH", "Pack 0"] and
+          saved["routines"][1]["links"] == [{"name": "Pack site", "key": "https://pack.example.test"}] and
+          sum(planet["name"].startswith("Pack SSH") for sun in saved["groups"] for planet in sun["links"]) == 2,
+          f"{mode}: both packs import their SSH links and the mixed routine includes only the website")
+
+    close_menu(page)
+    install_team_fixture(ctx, {"groups": [{"id": "ops", "name": "Ops", "links": [
+        {"name": "Team SSH", "type": "ssh", "host": "build-lab"}
+    ]}]})
+    page.reload(wait_until="load")
+    page.evaluate("window.__orbitSshHandoffs = []")
+    notice = page.locator("#team-updates")
+    notice.get_by_role("button", name="Show what’s new").click()
+    notice.locator(".team-update-link").filter(has_text="Team SSH").click()
+    check(page.evaluate("window.__orbitSshHandoffs") == [moon_uri], f"{mode}: the team notice requests the SSH handoff")
+    open_editor(page)
+    tree(page, "editor-tree-planet", "Team SSH").click()
+    expect(page.get_by_text("SSH: build-lab", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Copy planet to my map").click()
+    expect(page.get_by_label("SSH host", exact=True)).to_have_value("build-lab")
+
+    tree(page, "editor-tree-sun", "Beta").click()
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    page.get_by_label("Planet name", exact=True).fill("New SSH")
+    page.get_by_label("Kind", exact=True).select_option("ssh")
+    page.get_by_label("SSH host", exact=True).fill("192.0.2.25")
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    page.get_by_label("Moon name", exact=True).fill("New SSH Moon")
+    page.get_by_label("Destination type", exact=True).select_option("ssh")
+    page.get_by_label("SSH host", exact=True).fill("new-lab")
+    page.get_by_label("SSH username (optional)", exact=True).fill("Ops_User")
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    planet = next(sun for sun in json.loads(saved_map(page))["groups"] if sun["id"] == "beta")["links"][-1]
+    check(planet["host"] == "192.0.2.25" and planet["moons"] == [
+        {"name": "New SSH Moon", "type": "ssh", "host": "new-lab", "username": "Ops_User"}
+    ], f"{mode}: both Add forms save the requested SSH destination")
+    tree(page, "editor-tree-planet", "New SSH").click()
+    conversions = [
+        ("web", "Destination URL", "https://converted.example.test/"),
+        ("rdp", "Computer name or IP address", "converted-rdp"),
+        ("ssh", "SSH host", "converted-ssh"),
+        ("group", None, None),
+    ]
+    for kind, label, value in conversions:
+        page.get_by_label("Kind", exact=True).select_option(kind)
+        if label:
+            page.get_by_label(label).fill(value)
+        page.get_by_role("button", name="Save planet", exact=True).click()
+        converted = next(sun for sun in json.loads(saved_map(page))["groups"] if sun["id"] == "beta")["links"][-1]
+        check(converted.get("type", "web") == kind and converted["moons"] == planet["moons"] and
+              converted.get("host") == (value if kind in ("rdp", "ssh") else None) and
+              converted.get("url") == (value if kind == "web" else None),
+              f"{mode}: saving conversion to {kind} keeps moons and only the active destination fields")
+
+    close_menu(page)
+    add_workspace(page, "SSH Copy", "A copy of this workspace")
+    copied = page.evaluate("OrbitTest.groups().find(sun => sun.id === 'alpha').links[0]")
+    check(copied["host"] == "192.0.2.40" and copied["username"] == "Dev" and copied["port"] == 2200,
+          f"{mode}: workspace copy preserves SSH fields")
+    page.locator("#workspace-switch").select_option("main")
+    if page.locator(".galaxy-list").count():
+        page.locator("#view-toggle").click()
+    page.evaluate("window.__orbitSshHandoffs = []")
+    orbit = page.locator(".home-orbit").filter(has_text="Alpha")
+    orbit.locator(".home-hub").hover()
+    page.wait_for_timeout(450)
+    orbit.locator(".home-satellite").filter(has_text="Build SSH").click()
+    check(page.evaluate("window.__orbitSshHandoffs") == [planet_uri], f"{mode}: Galaxy orbit matches the System handoff")
+
+    open_settings(page)
+    page.get_by_label("Show site icons", exact=True).check()
+    close_menu(page)
+    icon_filter = page.evaluate("""() => OrbitTest.groups().find(sun => sun.id === 'alpha').links.slice(0, 2)
+        .map(link => OrbitTest.helpers.siteIcon(link)?.getAttribute('src') ?? null)""")
+    check(icon_filter == [None, f"{ctx.target}/favicon.ico"], f"{mode}: site icons apply only to websites")
+    open_editor(page)
+    page.get_by_role("button", name="Find duplicates", exact=True).click()
+    expect(page.locator(".duplicate-group").filter(has_text="build-lab")).to_be_visible()
+    close_menu(page)
+    if ctx.server_mode:
+        requested = []
+        def capture_link_check(route):
+            urls = route.request.post_data_json["urls"]
+            requested.extend(urls)
+            route.fulfill(json={url: {"ok": True} for url in urls})
+        page.route("**/api/check-links", capture_link_check)
+        open_editor(page)
+        page.get_by_role("button", name="Check links", exact=True).click()
+        page.get_by_role("button", name="Start check", exact=True).click()
+        expect(page.locator(".link-check-status")).to_contain_text("Checked")
+        check(requested and all(url.startswith(("http://", "https://")) for url in requested),
+              f"{mode}: only website URLs reach link checking")
+
+    print(f"PASS F47 SSH links ({mode})")
+
+
 CHECKS = (f01_recent_favorites, f02_open_all, f03_search, f04_palette, f06_bulk_rdp, f07_tags, f08_link_check,
           f08_link_check_identity, f09_history, f09_history_removal_undo, f09_stale_workspace, f09_delayed_import,
           f10_duplicates, f11_merge_import, f12_team, f13_bookmarks, f14_icons, f15_list,
@@ -3567,7 +3817,7 @@ CHECKS = (f01_recent_favorites, f02_open_all, f03_search, f04_palette, f06_bulk_
           f26_oversized_preset, f27_reset_workspace, f28_offers_per_workspace, f29_sun_picker, f30_group_planets, f30_workspace_pins,
           f31_edit_links_layout, f32_button_tips, f33_edit_from_map, f34_remove_map_items, f34_moon_undo_identity,
           f35_item_editor_toolbar, f36_sun_row_actions, f37_child_row_actions,
-          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal)
+          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal, f47_ssh_links)
 
 
 def run_checks(make_ctx, only):

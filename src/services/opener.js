@@ -10,6 +10,7 @@ import { isGroup } from '../core/destination.js';
 import { fillTemplate, templateNames } from '../core/templates.js';
 import { counted } from '../core/words.js';
 import { readVariables } from '../state/prefs.js';
+import { sshUri } from '../core/ssh.js';
 import { launchRdp } from './rdp-launch.js';
 
 /**
@@ -26,13 +27,26 @@ export function openTab(url) {
 /**
  * Open one destination as its circle on the map would. A web link with
  * {placeholders} isn't opened: the result 'ask' tells the screen to show the
- * placeholder form. A Remote Desktop link downloads or launches.
+ * placeholder form. Remote Desktop downloads or launches. SSH requests the
+ * native confirmation through the installed Windows helper.
  * @param {import('../core/types.js').Destination | import('../core/types.js').GroupPlanet} item
  * @param {{presets: import('../core/types.js').RdpPreset[], launchMode: 'download'|'client'}} options
- * @returns {'ask'|'rdp'|'rdp-too-large'|'opened'|'blocked'|'skipped'}
+ * @returns {'ask'|'ssh'|'rdp'|'rdp-too-large'|'opened'|'blocked'|'skipped'}
  */
 export function openDestination(item, { presets, launchMode }) {
   if (isGroup(item)) return 'skipped';
+  if (item.type === 'ssh') {
+    const url = sshUri(item);
+    if (typeof ORBIT_TEST !== 'undefined' && ORBIT_TEST) {
+      const captured = /** @type {any} */ (globalThis).__orbitSshHandoffs;
+      if (Array.isArray(captured)) {
+        captured.push(url);
+        return 'ssh';
+      }
+    }
+    globalThis.location.href = url;
+    return 'ssh';
+  }
   if (item.type === 'rdp') {
     return launchRdp(item, presets, launchMode) ? 'rdp' : 'rdp-too-large';
   }
@@ -63,8 +77,9 @@ export function planLinks(items, label, { question = null, extra = '', values = 
   const web = all.filter(item => templateNames(item.url).every(name => Object.hasOwn(values, name) && values[name]))
     .map(item => ({ item, url: fillTemplate(item.url, values) }));
   const skipped = items.filter(item => item.type === 'rdp').length;
+  const ssh = items.filter(item => item.type === 'ssh').length;
   const unfilled = all.length - web.length;
-  const note = `${skipped ? ` ${counted(skipped, 'Remote Desktop link')} left out.` : ''}${unfilled ? ` ${counted(unfilled, 'link')} with {placeholders} left out until you open ${unfilled === 1 ? 'it' : 'them'} once.` : ''}${extra}`;
+  const note = `${skipped ? ` ${counted(skipped, 'Remote Desktop link')} left out.` : ''}${ssh ? ` ${counted(ssh, 'SSH link')} left out.` : ''}${unfilled ? ` ${counted(unfilled, 'link')} with {placeholders} left out until you open ${unfilled === 1 ? 'it' : 'them'} once.` : ''}${extra}`;
   return {
     web,
     note,

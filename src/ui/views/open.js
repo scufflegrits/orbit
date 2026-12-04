@@ -10,6 +10,7 @@ import { confirmed } from '../dialogs/confirm.js';
 import { showOpenAllNotice, showRdpSizeNotice } from '../notices/area.js';
 import { favoriteItems, noteOpened } from './favorites.js';
 import { groups, rdpLaunchMode } from '../page.js';
+import { modes } from '../page-modes.js';
 import { presetsForDestination } from '../team-map.js';
 
 /**
@@ -18,11 +19,27 @@ import { presetsForDestination } from '../team-map.js';
  * @param {number[]} [path]
  */
 export function openDestination(item, path) {
+  if (item.type === 'ssh' && modes.inEditMode()) return;
   const result = opener.openDestination(item, { presets: presetsForDestination(path), launchMode: rdpLaunchMode });
   if (result === 'ask') return askForVariables(item);
   if (result === 'rdp-too-large') return showRdpSizeNotice();
   if (result === 'skipped') return;
   noteOpened(item);
+}
+
+/**
+ * @param {HTMLButtonElement} button
+ * @param {import('../../core/types.js').SshDestination} item
+ * @param {number[]} [path]
+ */
+export function attachSshAction(button, item, path) {
+  button.type = 'button';
+  button.dataset.ssh = 'true';
+  button.title = `Connect to ${item.name} with SSH`;
+  button.setAttribute('aria-label', button.title);
+  button.addEventListener('click', event => {
+    if (!event.defaultPrevented && !event.shiftKey) openDestination(item, path);
+  });
 }
 
 /**
@@ -64,20 +81,25 @@ export function routineItems(routine) {
   /** @type {{path: number[], item: any}[]} */
   const items = [];
   let missing = 0;
+  let missingSsh = 0;
   for (const link of routine.links) {
     const path = pathsForKey(groups, link.key)[0];
     const item = path && itemAt(groups, path);
     if (item && !isGroup(item)) items.push({ path, item });
+    else if (link.key.startsWith('ssh:')) missingSsh++;
     else missing++;
   }
-  return { items, missing };
+  return { items, missing, missingSsh };
 }
 
 /** @param {any} routine */
 export function runRoutine(routine) {
-  const { items, missing } = routineItems(routine);
-  const extra = missing ? ` ${counted(missing, 'link')} in this routine ${missing === 1 ? 'is' : 'are'} no longer on the map.` : '';
-  if (!items.length) return showOpenAllNotice(`${routine.name} has no links on the map.${extra}`, true);
+  const { items, missing, missingSsh } = routineItems(routine);
+  const missingNote = missing ? ` ${counted(missing, 'link')} in this routine ${missing === 1 ? 'is' : 'are'} no longer on the map.` : '';
+  const eligible = items.filter(entry => entry.item.type !== 'ssh');
+  const skippedSsh = missingSsh + items.length - eligible.length;
+  const extra = (skippedSsh ? ` ${counted(skippedSsh, 'SSH link')} left out.` : '') + missingNote;
+  if (!eligible.length && !skippedSsh) return showOpenAllNotice(`${routine.name} has no links on the map.${extra}`, true);
   // Choosing a routine by name already says what will open.
-  return openLinks(items.map(entry => entry.item), routine.name, { confirm: false, extra });
+  return openLinks(eligible.map(entry => entry.item), routine.name, { confirm: false, extra });
 }

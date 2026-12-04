@@ -8,12 +8,24 @@ from pathlib import Path
 
 from helpers import ROOT, check
 
+sys.path.insert(0, str(ROOT))
+from sync import validate_ssh_fields
 
-def run(directory):
-    return subprocess.run([sys.executable, "sync.py"], cwd=directory, text=True, capture_output=True)
+
+def run(directory, *args):
+    return subprocess.run([sys.executable, "sync.py", *args], cwd=directory, text=True, capture_output=True)
 
 
 def main():
+    fixture = json.loads((ROOT / "tests/fixtures/ssh.json").read_text())
+    for case in fixture["valid"]:
+        validate_ssh_fields(case["input"], "Fixture")
+    for fields in fixture["invalid"]:
+        try:
+            validate_ssh_fields(fields, "Fixture")
+        except ValueError:
+            continue
+        raise AssertionError(f"Accepted invalid SSH fields: {fields}")
     with tempfile.TemporaryDirectory(prefix="orbit-sync-") as temp:
         root = Path(temp)
         shutil.copy2(ROOT / "sync.py", root / "sync.py")
@@ -43,7 +55,21 @@ def main():
         shutil.copy2(ROOT / "workspaces/dev-toolbox.json", root / "workspaces/main.json")
         result = run(root)
         check(result.returncode != 0 and "Invalid workspace id" in result.stderr, "reserved workspace ids are rejected")
-    print("PASS sync workspace data")
+        (root / "workspaces/main.json").unlink()
+        ssh = {"name": "SSH Workspace", "groups": [{"name": "Build", "links": [
+            {"name": "Build server", "type": "ssh", **fixture["valid"][0]["saved"]}
+        ]}]}
+        (root / "workspaces/ssh-lab.json").write_text(json.dumps(ssh))
+        (root / "team.json").write_text(json.dumps({"groups": ssh["groups"]}))
+        result = run(root, "--team", str(root / "team.json"))
+        check(result.returncode == 0, f"Sync generates workspace and team SSH data: {result.stderr}")
+        for file, variable in [("workspaces-data.js", "ORBIT_WORKSPACES"), ("team-data.js", "ORBIT_TEAM_DATA")]:
+            text = (root / file).read_text().split(f"window.{variable} = ", 1)[1]
+            data = json.loads(text.removesuffix(";\n"))
+            if variable == "ORBIT_WORKSPACES":
+                data = data[0]["map"]
+            check(data["groups"] == ssh["groups"], f"{file} preserves SSH fields")
+    print("PASS sync workspace data and SSH fixtures")
 
 
 if __name__ == "__main__":

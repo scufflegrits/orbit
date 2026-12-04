@@ -1,7 +1,7 @@
 // Editor map and item import/export screens.
 import { importKind } from '../../core/import-kind.js';
 import { validateMap, validItemExport } from '../../core/schema.js';
-import { isGroup } from '../../core/destination.js';
+import { destinationText, isGroup } from '../../core/destination.js';
 import * as mapOps from '../../core/map-ops.js';
 import * as fileIo from '../../services/file-io.js';
 import { store, activeWorkspace } from '../../state/page-store.js';
@@ -178,7 +178,7 @@ function reviewItem(data, kind, sunIndex = null, planetIndex = null, sourceKind 
     menuContent.append(element('p', '', isGroup(planet)
       ? 'The group becomes the first planet in a new sun and keeps all its links.'
       : 'The shared planet becomes the first planet in a new sun. Its destination and moons stay with it.'));
-    if (!isGroup(planet)) menuContent.append(element('p', '', `Planet destination: ${planet.host || planet.url}`));
+    if (!isGroup(planet)) menuContent.append(element('p', '', `Planet destination: ${destinationText(planet)}`));
   }
   if (kind === 'sun') {
     const moons = item.links.reduce((/** @type {any} */ sum, /** @type {any} */ planet) => sum + planet.moons.length, 0);
@@ -186,9 +186,9 @@ function reviewItem(data, kind, sunIndex = null, planetIndex = null, sourceKind 
   } else if (kind === 'planet') {
     menuContent.append(element('p', '', isGroup(item)
       ? (item.moons.length ? counted(item.moons.length, 'link') : 'No links yet')
-      : `${counted(item.moons.length, 'moon')} · ${item.host || item.url}`));
+      : `${counted(item.moons.length, 'moon')} · ${destinationText(item)}`));
   } else {
-    menuContent.append(element('p', '', item.host || item.url));
+    menuContent.append(element('p', '', destinationText(item)));
   }
   const destination = kind === 'sun' ? 'the Galaxy'
     : kind === 'planet' ? `${groups[sunIndex].name} sun`

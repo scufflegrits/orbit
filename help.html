@@ -43,6 +43,7 @@
           <li><a href="#workspaces">Workspaces</a></li>
           <li><a href="#routines">Routines</a></li>
           <li><a href="#remote-desktop">Remote Desktop</a></li>
+          <li><a href="#ssh">SSH</a></li>
           <li><a href="#team-map">Team map</a></li>
           <li><a href="#keyboard">Keyboard</a></li>
           <li><a href="#settings">Settings reference</a>
@@ -92,7 +93,7 @@
           <h3>Open several links at once</h3>
           <ul>
             <li><kbd>Shift</kbd>+click a planet to open it with all its moons, or a group planet to open its links. In a System, the <strong>Open a planet with all its moons</strong> buttons do the same, and the command palette has <strong>Open all</strong>.</li>
-            <li>Orbit asks before opening more than one tab, and leaves Remote Desktop links out.</li>
+            <li>Orbit asks before opening more than one tab, and leaves Remote Desktop and SSH links out.</li>
           </ul>
           <p class="note">Most browsers block every tab after the first until you allow pop-ups for Orbit. In Edge and Chrome, click the blocked pop-up icon at the right of the address bar. Orbit tells you how many were blocked.</p>
 
@@ -130,7 +131,7 @@
           <p>Open <strong>Settings → Edit links</strong> to see the whole map as a tree beside the editor for the selected item.</p>
           <ul>
             <li>Use <strong>Add sun</strong> and <strong>Add a link</strong> at the top of the sun list.</li>
-            <li>Change a name, colour, description, sun icon, web address, Remote Desktop host, tags, note or favorite, then select <strong>Save</strong>.</li>
+            <li>Change a name, colour, description, sun icon, website, Remote Desktop or SSH destination, tags, note or favorite, then select <strong>Save</strong>.</li>
             <li>The icons on each row edit, export, move up, move down or remove that item. Arrows and confirmed removals take effect at once. Reordering or removing from a child row keeps the parent editor open, with its unsaved fields.</li>
             <li>The planet and moon editors keep their toolbar at the top as you scroll: <strong>Save</strong>, <strong>Export</strong>, <strong>Move</strong> and <strong>Remove</strong>, plus <strong>Copy moon</strong> for a moon. Use <strong>Move</strong> to change the order, or to put the item in another sun or planet at a chosen position.</li>
             <li>In the sun editor, <strong>Save sun</strong> is part of the form, <strong>Export sun</strong> and the position controls are below it, and <strong>Remove sun</strong> is at the bottom.</li>
@@ -152,12 +153,12 @@
           <ol class="steps">
             <li>In Edit links, open a sun and choose <strong>Add planet</strong>.</li>
             <li>Set <strong>Kind</strong> to <strong>Group (no link)</strong>, name it, and save.</li>
-            <li>Use <strong>Add link</strong> for each website or Remote Desktop link in the group.</li>
+            <li>Use <strong>Add link</strong> for each website, Remote Desktop or SSH link in the group.</li>
           </ol>
-          <p>Groups can start empty, and can have notes and tags. Change <strong>Kind</strong> to switch between a group and a linked planet; both keep their moons. Switching to a group asks before removing the planet's address, and switching back needs a web address or Remote Desktop host. <strong>Export planet</strong> keeps the group intact; <strong>Share links as a pack</strong> exports its links for someone to import one by one.</p>
+          <p>Groups can start empty, and can have notes and tags. Change <strong>Kind</strong> to switch between a group and a linked planet; both keep their moons. Switching to a group asks before removing the planet's address, and switching back needs a destination. <strong>Export planet</strong> keeps the group intact; <strong>Share links as a pack</strong> exports its links for someone to import one by one.</p>
 
           <h3>Rearrange by dragging</h3>
-          <p>Turn on <strong>Edit mode</strong> in the top bar to rearrange the map with a mouse or pen. While it's on, planets and moons don't open, download or launch Remote Desktop; a sun still opens its System. Edit mode is off after every reload.</p>
+          <p>Turn on <strong>Edit mode</strong> in the top bar to rearrange the map with a mouse or pen. While it's on, planets and moons stay closed; a sun still opens its System. Edit mode is off after every reload.</p>
           <ul>
             <li>Drag a planet onto another sun to move it there with all its moons. Drag a moon onto another planet.</li>
             <li>To set the order, drag onto an item of the same kind and choose <strong>Before</strong> or <strong>After</strong>; the hint shows the position it will take. Otherwise a moved item goes to the end of its new parent.</li>
@@ -223,7 +224,7 @@
           </ol>
           <h3>How routines keep working</h3>
           <ul>
-            <li>Routines remember links by address, so renaming or moving a link keeps them working. A removed link is skipped and counted. Remote Desktop links are left out when a routine opens.</li>
+            <li>Routines remember links by address, so renaming or moving a link keeps them working. A removed link is skipped and counted. Remote Desktop and SSH links are skipped when a routine opens.</li>
             <li>Routines are saved with your map: Whole map (JSON) includes them, a whole-map import merges them under new names, and History restores them.</li>
             <li>In Edit links, <strong>Routines</strong> lists them with Open, Share, Edit and Remove.</li>
           </ul>
@@ -248,6 +249,17 @@
             <li>In a planet with Remote Desktop moons, <strong>Apply RDP settings to moons</strong> copies one set of settings, from a file, another moon or a preset, to the planet and its moons. Each keeps its own computer. <strong>Clear imported settings</strong> removes them.</li>
           </ul>
           <p class="note warning">Orbit never stores passwords, tokens or signatures. Exports do include the other connection settings, so review them before sharing.</p>
+        </section>
+
+        <section id="ssh" aria-labelledby="ssh-title">
+          <h2 id="ssh-title">SSH</h2>
+          <p>Choose <strong>SSH</strong> when you edit a planet or moon. Enter a DNS name, IPv4 address, or alias from your SSH configuration. Leave username and port blank to use your OpenSSH settings.</p>
+          <p>On Windows, use Windows Terminal with its <code>wt.exe</code> app execution alias enabled and the Windows OpenSSH Client installed. Run this from the Orbit folder:</p>
+          <pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-OrbitSsh.ps1</code></pre>
+          <p>You can use <code>pwsh.exe</code> with the same arguments. Rerun the installer after an Orbit update. For removal, use <code>Uninstall-OrbitSsh.ps1</code> with the same flags.</p>
+          <p>Open an SSH link and review the host, username and port in the <strong>Orbit SSH</strong> dialog. Choose <strong>Connect</strong> to start a session. Cancel is the default. Your browser may ask to open PowerShell first. The Orbit SSH dialog appears on every request, including when the browser remembers its permission. OpenSSH handles sign-in and host-key verification. Local configuration can resolve an alias to a different address. Recent records the browser's request, including requests you cancel.</p>
+          <p>Use <strong>Copy SSH command</strong> from the editor to connect manually if you use another operating system or if your browser blocks the launcher. You can copy the command before saving the link.</p>
+          <p>Export your whole map before switching to Orbit 3.2.0 on the same browser origin. That version cannot read SSH maps and may replace your active map when you save or reset. Add SSH to a team file after everyone using it has upgraded.</p>
         </section>
 
         <section id="team-map" aria-labelledby="team-map-title">

@@ -3,7 +3,7 @@
 // favorites, or passwords), and for a routine its name and schedule. The
 // format is core/schema.js validPack and core/map-ops.js packLink. Moved in
 // rewrite phase 6a; the rest of the editor's tools follow in 6b.
-import { destinationKey, pathsForKey } from '../../../core/destination.js';
+import { destinationKey, destinationText, pathsForKey } from '../../../core/destination.js';
 import { packLink, uniqueSunId } from '../../../core/map-ops.js';
 import { validPack } from '../../../core/schema.js';
 import { counted, element } from '../../dom.js';
@@ -65,7 +65,7 @@ function showPackReview(pack) {
   const fresh = pack.links.filter(link => !pathsForKey(groups, destinationKey(link)).length);
   menuContent.append(element('p', 'import-merge-summary', `${counted(pack.links.length, 'link')}: ${counted(fresh.length, 'new link')} to add${known.length ? `, ${known.length} already on your map` : ''}.`));
   const list = element('ul', 'rdp-batch-list');
-  pack.links.forEach((/** @type {any} */ link) => list.append(element('li', '', `${link.name} → ${link.type === 'rdp' ? link.host : link.url}${known.includes(link) ? ' (already on your map)' : ''}`)));
+  pack.links.forEach((/** @type {any} */ link) => list.append(element('li', '', `${link.name} → ${destinationText(link)}${known.includes(link) ? ' (already on your map)' : ''}`)));
   menuContent.append(list);
   const target = element('label', 'editor-field');
   target.append(element('span', '', 'Add new links to'));
@@ -84,7 +84,8 @@ function showPackReview(pack) {
   menuContent.append(target);
   /** @type {HTMLInputElement | null} */
   let withRoutine = null;
-  if (pack.routine) {
+  const routineLinks = pack.links.filter(link => link.type !== 'ssh');
+  if (pack.routine && routineLinks.length) {
     const row = element('label', 'editor-check');
     withRoutine = document.createElement('input');
     withRoutine.type = 'checkbox';
@@ -111,7 +112,7 @@ function showPackReview(pack) {
       const taken = new Set(routines.map(routine => routine.name.toLocaleLowerCase()));
       let name = pack.routine.name;
       for (let n = 2; taken.has(name.toLocaleLowerCase()); n++) name = `${pack.routine.name} ${n}`;
-      nextRoutines = [...routines, { name, links: pack.links.map(link => ({ key: destinationKey(link), name: link.name })),
+      nextRoutines = [...routines, { name, links: routineLinks.map(link => ({ key: destinationKey(link), name: link.name })),
         ...(pack.routine.schedule ? { schedule: pack.routine.schedule } : {}) }];
     }
     applyEditorChange(next, nav.showSunList, { label: `Imported link pack ${pack.name}`,

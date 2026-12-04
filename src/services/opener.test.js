@@ -63,6 +63,19 @@ test('openDestination: web links open, placeholder links ask, Remote Desktop dow
   assert.match(page.location.href, /^orbit-rdp:\/\/lab01\//);
 });
 
+test('SSH requests a single native handoff and is skipped separately in batches', () => {
+  const ssh = { name: 'Build', type: 'ssh', host: 'build-lab' };
+  page.location = { href: '' };
+  const batch = planLinks([ssh, web('A', 'https://a.test/'), rdp('Lab', 'lab01')], 'Work');
+  assert.deepEqual(batch.web.map(entry => entry.url), ['https://a.test/']);
+  assert.equal(batch.note, ' 1 Remote Desktop link left out. 1 SSH link left out.');
+  assert.equal(page.location.href, '');
+  assert.equal(planLinks([ssh], 'Build').empty, 'Build has no website links to open. 1 SSH link left out.');
+  assert.equal(openDestination(ssh, { presets: [], launchMode: 'download' }), 'ssh');
+  assert.equal(page.location.href, 'orbit-ssh://connect/v1/YnVpbGQtbGFifHw');
+  assert.deepEqual(opened, []);
+});
+
 test('launchRdp in download mode saves a .rdp file named after the link', async () => {
   const saved = fakeDocument();
   launchRdp(/** @type {any} */ (rdp('Lab', 'lab01:3390')), [], 'download');

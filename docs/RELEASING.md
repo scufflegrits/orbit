@@ -26,7 +26,7 @@ These steps release a new version of Orbit: they set the version, test it, tag i
 | `links.json`, `links-data.js` | Main's default map, and the generated copy used when `index.html` is opened directly |
 | `workspaces/`, `workspaces-data.js` | Default workspace maps and the generated data used when `index.html` is opened directly |
 | `serve.py`, `sync.py` | The optional local server (with `--team` and link checking), and the script that regenerates link and workspace data (and `team-data.js` with `--team`) |
-| `windows/` | The Remote Desktop helper's install, launch, and uninstall scripts |
+| `windows/` | The Remote Desktop and SSH helpers' install, launch, and uninstall scripts |
 | `README.md`, `CHANGELOG.md`, `docs/RDP_SIGNING.md` | Instructions for the person using Orbit, and what changed in each version |
 | `docs/THIRD_PARTY_NOTICES.md` | The licence notices for the Lucide icons inside `orbit.js` and the bundled fonts (their licences require shipping them) |
 | `fonts/` | The fonts (Inter, and DM Sans and Space Grotesk for Orbit classic), each with its licence file. Without it Orbit falls back to system fonts |
@@ -52,7 +52,7 @@ A release runs every test, not only the ones for the latest change (see `docs/HA
 
 - `scripts/test-local.sh`: types, layers, bundle, node tests, and every browser runner in `tests/` in file and server mode. Compare the counts with `docs/HANDOFF.md`.
 - `scripts/edge/run.sh`: the browser suites in Edge on the Windows test VM (`docs/HANDOFF.md`, "Windows 11 test VM").
-- If `windows/` changed: `scripts/edge/windows-checks.sh`. If opening links changed: the Open-all hand check, `scripts/edge/open-all-check.sh`.
+- If the RDP helper changed: `scripts/edge/windows-checks.sh`. For SSH, use `scripts/edge/ssh-checks.sh --live` on the isolated VM and `tests/ssh_compat_check.py` for downgrade, generated data, and a candidate ZIP. The live fixture uses Paramiko on the test host and temporary credentials. Set `ORBIT_PWSH_ZIP` to a verified portable PowerShell 7 ZIP if it is missing on the VM. If opening links changed: the Open-all hand check, `scripts/edge/open-all-check.sh`.
 
 Fix anything that fails before going on, and record the results in `docs/TEST_MATRIX.md`.
 
@@ -103,6 +103,7 @@ The zip is written to an `orbit-dist` folder beside the project, so it never end
    - The Galaxy appears; Main shows nine suns and the workspace switch offers Dev Toolbox. The top bar's Main count matches `links.json` (the zip check compares them for you).
    - **Edit mode** switches on in the top bar.
    - Settings → **About** shows the version you built.
+   - The `windows/` folder includes all three SSH helper scripts. Open an SSH link with the helper installed, confirm the destination, and verify **Copy SSH command** from the editor.
    - A **?** beside a Settings heading opens `help.html` at that section in a new tab.
    - The browser's developer console (F12) shows no errors, apart from one "file not found" for the optional `team-data.js`.
 4. **Try the local server.** In the extracted folder run `python3 serve.py` (on Windows, `py serve.py`), open <http://localhost:8000>, check the same things, then press `Ctrl+C` to stop it.
@@ -124,4 +125,4 @@ Delete earlier versions' zips and checksum files from `orbit-dist`, so only the 
 
 ## What to tell the person receiving it
 
-Unzip it anywhere and open `index.html`. How to use Orbit is in the included Help guide, `help.html` (also opened from the **?** links in Settings). `README.md` covers running Orbit, its map files, backups, and the optional Windows Remote Desktop helper. If they already use Orbit, `CHANGELOG.md` says what's new, and their saved links carry over.
+Unzip it anywhere and open `index.html`. How to use Orbit is in the included Help guide, `help.html` (also opened from the **?** links in Settings). `README.md` covers running Orbit, its map files, backups, and the optional Windows Remote Desktop and SSH helpers. If they already use Orbit, `CHANGELOG.md` says what's new, and their saved links carry over.

@@ -10,6 +10,7 @@ import { askForVariables } from '../dialogs/placeholder.js';
 import { openEditorAt } from '../editor/page.js';
 import { modes } from '../page-modes.js';
 import { rdpSizeButton, showOpenAllNotice } from '../notices/area.js';
+import { attachSshAction } from '../views/open.js';
 import { openGroup } from '../views/group-planets.js';
 import { isFavorite, setFavorite } from '../views/favorites.js';
 import { app, groups, rdpLaunchMode } from '../page.js';
@@ -44,13 +45,14 @@ function editFindResult(match) {
 function findResult(match) {
   if (modes.inEditMode() && match.indices) return editFindResult(match);
   const group = match.kind === 'Group';
+  const isSsh = match.destination?.type === 'ssh';
   const isRdp = match.destination?.type === 'rdp';
   const presets = isRdp ? presetsForDestination(match.indices) : [];
   const download = isRdp && rdpLaunchMode === 'download';
   const clientUrl = isRdp && !download ? rdpLaunchUrl(match.destination, presets) : null;
   const oversized = isRdp && !download && clientUrl === null;
-  const template = match.destination && !group && !isRdp && templateNames(match.destination.url).length > 0;
-  const node = /** @type {HTMLAnchorElement & HTMLButtonElement} */ (element(match.id || group || download || template || oversized ? 'button' : 'a', 'find-item'));
+  const template = match.destination && !group && match.destination.type === undefined && templateNames(match.destination.url).length > 0;
+  const node = /** @type {HTMLAnchorElement & HTMLButtonElement} */ (element(match.id || group || isSsh || download || template || oversized ? 'button' : 'a', 'find-item'));
   if (match.id || group) node.classList.add('find-navigate');
   if (match.id) {
     node.type = 'button';
@@ -58,6 +60,8 @@ function findResult(match) {
   } else if (group) {
     node.type = 'button';
     node.addEventListener('click', () => openGroup(match.indices[0], match.indices[1]));
+  } else if (isSsh) {
+    attachSshAction(node, match.destination, match.indices);
   } else if (template) {
     node.type = 'button';
     node.dataset.template = 'true';

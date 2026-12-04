@@ -115,7 +115,7 @@ export function showRoutineEditor(index) {
     block.append(element('legend', '', `${sun.name}${sun.team ? ' (team)' : ''}`));
     sun.links.forEach((/** @type {any} */ planet) => {
       [[planet, planet.name], ...planet.moons.map((/** @type {any} */ moon) => [moon, `${planet.name} → ${moon.name}`])].forEach(([item, label]) => {
-        if (isGroup(item)) return;
+        if (isGroup(item) || item.type === 'ssh') return;
         const key = destinationKey(item);
         if (seen.has(key)) return;
         seen.add(key);
@@ -152,7 +152,7 @@ export function showRoutineEditor(index) {
     const boxes = [.../** @type {NodeListOf<HTMLInputElement>} */ (choices.querySelectorAll('input:checked'))];
     const picked = new Map(boxes.map(box => [box.value, box.dataset.name]));
     // Keep the existing order, then add new links in map order.
-    const links = routine.links.filter((/** @type {any} */ link) => picked.has(link.key));
+    const links = routine.links.filter((/** @type {any} */ link) => link.key.startsWith('ssh:') || picked.has(link.key));
     for (const [key, linkName] of picked) {
       if (!links.some((/** @type {any} */ link) => link.key === key)) links.push({ key, name: linkName });
     }

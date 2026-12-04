@@ -10,7 +10,7 @@ import { groups, menuContent } from '../../page.js';
 export function showDuplicates() {
   editorHeader('Find duplicates', nav.showSunList);
   const duplicates = mapOps.duplicateGroups(groups);
-  menuContent.append(element('p', '', 'Links that point to the same address or Remote Desktop computer. A copy you made on purpose shows here too; nothing is changed unless you edit or remove an item.'));
+  menuContent.append(element('p', '', 'Website, Remote Desktop, and SSH links with matching destinations. A copy you made on purpose shows here too; nothing is changed unless you edit or remove an item.'));
   if (!duplicates.length) {
     menuContent.append(element('p', 'editor-note', 'No duplicates found.'));
     return;

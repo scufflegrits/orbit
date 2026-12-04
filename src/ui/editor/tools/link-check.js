@@ -1,6 +1,5 @@
 // Check links (2.2.1 tools.js): ask serve.py whether each web address answers; server mode only.
 // Moved in rewrite phase 6b.
-import { isGroup } from '../../../core/destination.js';
 import { templateNames } from '../../../core/templates.js';
 import { checkLinks } from '../../../services/link-check.js';
 import { store } from '../../../state/page-store.js';
@@ -16,8 +15,8 @@ function webLinksByUrl() {
   groups.forEach((sun, sunIndex) => sun.links.forEach((/** @type {any} */ planet, /** @type {any} */ planetIndex) => {
     [[planet, [sunIndex, planetIndex]], ...planet.moons.map((/** @type {any} */ moon, /** @type {any} */ moonIndex) => [moon, [sunIndex, planetIndex, moonIndex]])]
       .forEach(([item, path]) => {
-        // Remote Desktop links and links with {placeholders} are not checked.
-        if (isGroup(item) || item.type === 'rdp' || templateNames(item.url).length) return;
+        // Check concrete website addresses only.
+        if (item.type !== undefined || templateNames(item.url).length) return;
         if (!byUrl.has(item.url)) byUrl.set(item.url, []);
         byUrl.get(item.url).push({ item, path });
       });
@@ -34,7 +33,7 @@ export function showLinkCheck() {
     return;
   }
   const byUrl = webLinksByUrl();
-  menuContent.append(element('p', '', `Orbit asks each website address in your map (${byUrl.size} in all) whether it answers. Remote Desktop links are not checked. Nothing is sent anywhere except to those sites.`));
+  menuContent.append(element('p', '', `Orbit asks each website address in your map (${byUrl.size} in all) whether it answers. Nothing is sent anywhere except to those sites.`));
   const status = element('p', 'link-check-status');
   status.setAttribute('role', 'status');
   const results = element('div', 'link-check-results');

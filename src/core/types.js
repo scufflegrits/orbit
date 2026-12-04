@@ -10,7 +10,8 @@
 
 /** @typedef {DestinationExtras & {name: string, url: string, type?: undefined}} WebDestination */
 /** @typedef {DestinationExtras & {name: string, type: 'rdp', host: string, rdpProfile?: string, rdpPreset?: string}} RdpDestination */
-/** @typedef {WebDestination | RdpDestination} Destination */
+/** @typedef {DestinationExtras & {name: string, type: 'ssh', host: string, username?: string, port?: number}} SshDestination */
+/** @typedef {WebDestination | RdpDestination | SshDestination} Destination */
 
 /** @typedef {Destination} Moon */
 /** @typedef {{moons: Moon[], planetId?: string}} PlanetFields */
