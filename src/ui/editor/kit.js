@@ -130,7 +130,7 @@ export function attachItemToolbar(header, form, label, options) {
     actions.append(editorIconButton(`Remove ${kind}`, 'trash-2', remove, 'editor-danger editor-item-remove'));
   }
   header.classList.add('editor-header-sticky');
-  header.append(actions);
+  header.insertBefore(actions, header.querySelector('.editor-back'));
   menuContent.scrollTop = 0;
   const refresh = () => {
     if (extraButton) extraButton.hidden = !(options?.extra?.available?.() ?? true);
@@ -200,8 +200,7 @@ export function editorHeader(title, back, path) {
   const header = element('div', 'editor-header');
   const backButton = editorButton('Back', direct ? () => modes.send('closeOverlay') : back, 'editor-back');
   backButton.prepend(editorIcon('arrow-left'));
-  header.append(backButton);
-  header.append(element('h3', '', title));
+  header.append(element('h3', '', title), backButton);
   menuContent.append(header);
   refreshEditorUndo();
   return header;

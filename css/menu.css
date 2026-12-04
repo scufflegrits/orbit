@@ -84,8 +84,8 @@
 .editor-open-row > .settings-help { justify-self: end; }
 .editor-open-row > .setting-row {
   font: inherit;
-  /* Reserve the same two lines of copy as the Theme row. */
-  min-height: calc(34px + 25px * 1.65 * var(--font-scale));
+  min-height: 40px;
+  padding-block: 6px;
 }
 .data-source .settings-help { margin-left: 4px; }
 .help-guide-link { display: block; margin-bottom: 16px; text-decoration: none; }
@@ -176,20 +176,20 @@ html[data-font-size="extra"] .setting-row:has(select) .setting-copy { flex: 1 1 
 .editor-danger { border-color: rgb(from var(--danger) r g b / .45); color: var(--danger-ink); }
 .editor-danger:hover { background: rgb(from var(--danger) r g b / .14); }
 .editor-back { display: inline-flex; align-items: center; gap: 5px; padding: 7px 10px; }
-.editor-header { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-.menu-content .editor-header h3 { margin: 0; }
+.editor-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-bottom: 12px; }
+.menu-content .editor-header h3 { margin: 0; overflow-wrap: anywhere; }
 .editor-header-sticky {
   position: sticky;
   top: 0;
   z-index: 3;
-  flex-wrap: wrap;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 8px 12px;
   margin: -10px -20px 12px;
   padding: 10px 20px;
   border-bottom: 1px solid var(--line);
   background: var(--page-bg);
 }
-.editor-header-sticky h3 { min-width: 0; overflow-wrap: anywhere; }
+
 .editor-item-actions {
   display: flex;
   flex-wrap: wrap;

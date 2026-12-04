@@ -3413,12 +3413,20 @@ def f43_settings_layout(ctx):
         const a = rect(edit), b = rect(theme);
         const help = [...el.querySelectorAll('.settings-help')];
         const label = row => getComputedStyle(row.querySelector('strong'));
-        return a.left === b.left && a.right === b.right && Math.abs(a.height - b.height) <= 1 &&
+        return a.left === b.left && a.right === b.right && a.height >= 40 && a.height < b.height &&
+               rect(edit.querySelector(".icon-pencil")).left > rect(edit.querySelector("strong")).right &&
                rect(help[0]).bottom <= a.top && rect(help[0]).right === rect(help[2]).right &&
                help.every(link => rect(link).width === 26 && rect(link).height === 26 &&
                    rect(link.querySelector('.icon')).width === 17 && rect(link.querySelector('.icon')).height === 17) &&
                ['fontFamily', 'fontSize', 'fontWeight', 'color'].every(key => label(edit)[key] === label(theme)[key]);
     }"""), f"{mode}: Edit links matches Theme and the help icons share one size")
+    edit_button = content.get_by_role("button", name="Edit links", exact=True)
+    edit_button.locator(".icon-pencil").click()
+    back = page.get_by_role("button", name="Back", exact=True)
+    check(back.evaluate("el => el === el.parentElement.lastElementChild && el.offsetLeft > el.previousElementSibling.offsetLeft"),
+          f"{mode}: Back follows the Edit links heading on the right")
+    back.click()
+    expect(edit_button).to_be_focused()
     font = look.get_by_label("Font", exact=True)
     size = look.get_by_label("Font size", exact=True)
     font.select_option("classic")

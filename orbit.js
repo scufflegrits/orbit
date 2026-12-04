@@ -1877,7 +1877,7 @@ prompt for credentials:i:1\r
       let { kind, getItem, extra, remove: remove3 } = options;
       actions.append(editorIconButton(`Export ${kind}`, "download", () => exportItem(kind, getItem())), itemMoveMenu(options)), extra && (extraButton = editorIconButton(extra.label, extra.icon, extra.action), actions.append(extraButton)), actions.append(editorIconButton(`Remove ${kind}`, "trash-2", remove3, "editor-danger editor-item-remove"));
     }
-    header.classList.add("editor-header-sticky"), header.append(actions), menuContent.scrollTop = 0;
+    header.classList.add("editor-header-sticky"), header.insertBefore(actions, header.querySelector(".editor-back")), menuContent.scrollTop = 0;
     let refresh = () => {
       extraButton && (extraButton.hidden = !(options?.extra?.available?.() ?? !0));
     };
@@ -1910,7 +1910,7 @@ prompt for credentials:i:1\r
     let direct = directEditorPath !== null && path?.join(":") === directEditorPath;
     direct || (directEditorPath = null), menuContent.replaceChildren();
     let header = element("div", "editor-header"), backButton = editorButton("Back", direct ? () => modes.send("closeOverlay") : back, "editor-back");
-    return backButton.prepend(editorIcon("arrow-left")), header.append(backButton), header.append(element("h3", "", title)), menuContent.append(header), refreshEditorUndo(), header;
+    return backButton.prepend(editorIcon("arrow-left")), header.append(element("h3", "", title), backButton), menuContent.append(header), refreshEditorUndo(), header;
   }
   function refreshEditorUndo(after) {
     menuContent.querySelector(".editor-undo")?.remove();
@@ -3172,7 +3172,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   }
   function showSettingsPanel() {
     let edit = element("button", "editor-open setting-row"), copy = element("span", "setting-copy");
-    copy.append(element("strong", "", "Edit links")), edit.append(copy), edit.type = "button", edit.addEventListener("click", openEditorPage);
+    copy.append(element("strong", "", "Edit links")), edit.append(copy, icon("pencil", { className: "editor-icon" })), edit.type = "button", edit.addEventListener("click", openEditorPage);
     let editRow = element("div", "editor-open-row");
     editRow.append(helpLink("settings-edit-links", "Edit links"), edit), menuContent.append(editRow);
     let source = element("p", "data-source", `Active link map: ${dataSourceLabel()}`);

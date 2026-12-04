@@ -63,7 +63,7 @@ export function showSettingsPanel() {
   const edit = element('button', 'editor-open setting-row');
   const copy = element('span', 'setting-copy');
   copy.append(element('strong', '', 'Edit links'));
-  edit.append(copy);
+  edit.append(copy, icon('pencil', { className: 'editor-icon' }));
   edit.type = 'button';
   edit.addEventListener('click', openEditorPage);
   const editRow = element('div', 'editor-open-row');
