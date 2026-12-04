@@ -6,7 +6,8 @@ Every other browser suite tests a fixture copy with the test bundle
 (.artifacts/orbit.test.js). This one opens the real index.html, orbit.js, and
 links-data.js from the repo, in file and server mode, with no test hook,
 using clicks and keys only. Run `npm run check:bundle` too: it proves orbit.js
-matches its source; this proves it works. Clears what it saves.
+matches its source; this proves it works. Checks group moon labels in the
+release bundle and clears what it saves.
 """
 
 import json
@@ -76,6 +77,15 @@ def run(page, url, mode):
     page.reload(wait_until="load")
     hubs.first.wait_for()
     check(page.locator(".home-hub").filter(has_text="Release smoke").count() == 1, f"{mode}: an edit survives a reload")
+    page.locator("#workspace-switch").select_option("dev-toolbox")
+    open_editor(page)
+    page.locator(".editor-tree-planet").filter(has_text="Command-line JSON").click()
+    check(page.locator(".editor-section-title").inner_text() == "Links (Moons)" and
+          page.get_by_role("button", name="Add moon", exact=True).count() == 1 and
+          page.get_by_role("button", name="Add link", exact=True).count() == 0,
+          f"{mode}: release bundle shows the group moon labels")
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    check(page.get_by_label("Moon name", exact=True).is_visible(), f"{mode}: release bundle opens the moon editor")
     clear(page)
     print(f"PASS release smoke ({mode})")
 

@@ -5479,7 +5479,7 @@ ${preset.settings}`, `the ${preset.name} preset`);
         isNew ? next[sunIndex].links.length - 1 : planetIndex
       ), { label: `${isNew ? "Added" : "Saved"} planet ${value.name}` }));
     }), menuContent.append(form), !isNew) {
-      menuContent.append(element("h4", "editor-section-title", group ? "Links" : "Moons"));
+      menuContent.append(element("h4", "editor-section-title", group ? "Links (Moons)" : "Moons"));
       let empty = group ? element("p", "data-source", "No links yet") : null;
       empty && menuContent.append(empty);
       let bulk = editorButton("Apply RDP settings to moons", () => showBulkRdp(sunIndex, planetIndex));
@@ -5488,7 +5488,7 @@ ${preset.settings}`, `the ${preset.name} preset`);
         empty && (empty.hidden = moons.length > 0), bulk.hidden = !moons.some((moon) => moon.type === "rdp"), refreshToolbar();
       }));
       let moonActions = editorActions();
-      moonActions.append(editorButton(group ? "Add link" : "Add moon", () => showMoonEditor(sunIndex, planetIndex, null), "editor-primary")), moonActions.append(editorButton("Import moon", () => importItem("moon", sunIndex, planetIndex))), moonActions.append(editorButton("Import .rdp files as moons", () => showRdpBatchImport("moon", sunIndex, planetIndex))), moonActions.append(bulk);
+      moonActions.append(editorButton("Add moon", () => showMoonEditor(sunIndex, planetIndex, null), "editor-primary")), moonActions.append(editorButton("Import moon", () => importItem("moon", sunIndex, planetIndex))), moonActions.append(editorButton("Import .rdp files as moons", () => showRdpBatchImport("moon", sunIndex, planetIndex))), moonActions.append(bulk);
     }
   }
   function showCopyMoon(sunIndex, planetIndex, moonIndex) {

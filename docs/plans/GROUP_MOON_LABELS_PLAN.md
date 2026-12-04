@@ -40,4 +40,4 @@ No map format, behavior, or schema changes are needed. Do not rename the global 
 
 ## Completion
 
-Implemented the group heading **Links (Moons)** and the **Add moon** action. F30 passed in Chromium in file and server modes and Edge 158 in file and server modes on 2026-12-04.
+Implemented the group heading **Links (Moons)** and the **Add moon** action. F30 passed in Chromium in file and server modes and Edge 158 in file and server modes on 2026-12-04. Rebuilt `orbit.js`, and the release smoke now verifies those labels and the Add moon action against the production bundle; it passed in Chromium in file and server modes.
