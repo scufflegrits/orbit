@@ -60,11 +60,14 @@ async function applyFontFamily(family) {
 }
 
 export function showSettingsPanel() {
-  const edit = element('button', 'editor-open', 'Edit links');
+  const edit = element('button', 'editor-open setting-row');
+  const copy = element('span', 'setting-copy');
+  copy.append(element('strong', '', 'Edit links'));
+  edit.append(copy);
   edit.type = 'button';
   edit.addEventListener('click', openEditorPage);
   const editRow = element('div', 'editor-open-row');
-  editRow.append(edit, helpLink('settings-edit-links', 'Edit links'));
+  editRow.append(helpLink('settings-edit-links', 'Edit links'), edit);
   menuContent.append(editRow);
   const source = element('p', 'data-source', `Active link map: ${dataSourceLabel()}`);
   source.append(helpLink('settings-active-map', 'the active link map'));

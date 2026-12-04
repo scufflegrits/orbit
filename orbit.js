@@ -3171,10 +3171,10 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     hooks.render();
   }
   function showSettingsPanel() {
-    let edit = element("button", "editor-open", "Edit links");
-    edit.type = "button", edit.addEventListener("click", openEditorPage);
+    let edit = element("button", "editor-open setting-row"), copy = element("span", "setting-copy");
+    copy.append(element("strong", "", "Edit links")), edit.append(copy), edit.type = "button", edit.addEventListener("click", openEditorPage);
     let editRow = element("div", "editor-open-row");
-    editRow.append(edit, helpLink("settings-edit-links", "Edit links")), menuContent.append(editRow);
+    editRow.append(helpLink("settings-edit-links", "Edit links"), edit), menuContent.append(editRow);
     let source = element("p", "data-source", `Active link map: ${dataSourceLabel()}`);
     source.append(helpLink("settings-active-map", "the active link map")), menuContent.append(source), storageWarning && menuContent.append(element("p", "editor-error", storageWarning));
     let workspacesAndTeam = settingsGroup("workspaces-and-team", "Workspaces and team");

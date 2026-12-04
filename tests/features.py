@@ -3406,6 +3406,19 @@ def f43_settings_layout(ctx):
     }"""), f"{mode}: Edit links and the active map precede the groups")
 
     look = content.get_by_role("region", name="Look")
+    check(content.evaluate("""el => {
+        const edit = el.querySelector('.editor-open');
+        const theme = el.querySelector('[aria-label="Theme"]').closest('.setting-row');
+        const rect = node => node.getBoundingClientRect();
+        const a = rect(edit), b = rect(theme);
+        const help = [...el.querySelectorAll('.settings-help')];
+        const label = row => getComputedStyle(row.querySelector('strong'));
+        return a.left === b.left && a.right === b.right && Math.abs(a.height - b.height) <= 1 &&
+               rect(help[0]).bottom <= a.top && rect(help[0]).right === rect(help[2]).right &&
+               help.every(link => rect(link).width === 26 && rect(link).height === 26 &&
+                   rect(link.querySelector('.icon')).width === 17 && rect(link.querySelector('.icon')).height === 17) &&
+               ['fontFamily', 'fontSize', 'fontWeight', 'color'].every(key => label(edit)[key] === label(theme)[key]);
+    }"""), f"{mode}: Edit links matches Theme and the help icons share one size")
     particles = look.get_by_label("Particles", exact=True)
     check(particles.is_hidden(), f"{mode}: Particles starts hidden")
     look.get_by_label("Background", exact=True).select_option("constellations")

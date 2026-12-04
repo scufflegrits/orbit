@@ -80,10 +80,14 @@
 }
 .settings-help:hover { background: var(--hover-base); color: var(--text); }
 .settings-help .icon { width: 17px; height: 17px; }
-.editor-open-row { display: flex; align-items: center; gap: 8px; }
-.editor-open-row .editor-open { flex: 1; width: auto; }
-.data-source .settings-help { width: 22px; height: 22px; margin-left: 4px; }
-.data-source .settings-help .icon { width: 15px; height: 15px; }
+.editor-open-row { display: grid; gap: 4px; }
+.editor-open-row > .settings-help { justify-self: end; }
+.editor-open-row > .setting-row {
+  font: inherit;
+  /* Reserve the same two lines of copy as the Theme row. */
+  min-height: calc(34px + 25px * 1.65 * var(--font-scale));
+}
+.data-source .settings-help { margin-left: 4px; }
 .help-guide-link { display: block; margin-bottom: 16px; text-decoration: none; }
 /* The workspace fills the window exactly: the tree and pane scroll, not the sheet or the page. */
 .menu-sheet.editor-page-mode { display: flex; flex-direction: column; width: 100%; padding: 24px max(24px, calc((100vw - 1200px) / 2)); border: 0; border-radius: 0; }
@@ -150,7 +154,7 @@ html:has(.menu-sheet.editor-page-mode) { overflow: hidden; }
 .rdp-setup p { margin: 7px 0; }
 .rdp-setup code { display: block; overflow-wrap: anywhere; font-size: calc(12px * var(--font-scale)); }
 
-.editor-open, .editor-button, .editor-primary, .editor-danger, .editor-back {
+.help-guide-link, .editor-button, .editor-primary, .editor-danger, .editor-back {
   padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
