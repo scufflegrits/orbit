@@ -236,4 +236,6 @@ The store preserves unreadable raw map data before replacing it. Undo removal re
 
 ## Interaction state
 
+The group controller owns one pin per workspace in the current tab. Explicit group actions record the source sun ID, whether it is shared, the planet’s position, and a snapshot of the sun’s ordered planets. After drawing a view, the renderer applies the remembered pin if the map still matches. A pending Quick find or palette selection takes precedence. Team pins validate against the full team map so they survive hiding a sun. Resetting, removing, or adding a workspace clears its pin. The records live in memory and disappear on reload. See the [group controller](../src/ui/views/group-planets.js), [renderer](../src/ui/views/render.js), and [workspace actions](../src/ui/menu/workspaces.js).
+
 **Diagram pending.** Show the four concurrent parts of Orbit's interaction state: overlay, edit and drag mode, current view, and Quick Find. Include Escape precedence and the events that cancel a drag. See the [mode reducer](../src/ui/modes.js) and [mode tests](../src/ui/modes.test.js).

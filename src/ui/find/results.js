@@ -51,6 +51,7 @@ function findResult(match) {
   const oversized = isRdp && !download && clientUrl === null;
   const template = match.destination && !group && !isRdp && templateNames(match.destination.url).length > 0;
   const node = /** @type {HTMLAnchorElement & HTMLButtonElement} */ (element(match.id || group || download || template || oversized ? 'button' : 'a', 'find-item'));
+  if (match.id || group) node.classList.add('find-navigate');
   if (match.id) {
     node.type = 'button';
     node.addEventListener('click', () => { location.hash = `group/${encodeURIComponent(match.id)}`; });

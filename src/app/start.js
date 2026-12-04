@@ -25,6 +25,7 @@ import * as page from '../ui/page.js';
 import { modes } from '../ui/page-modes.js';
 import { loadTeamMap, team } from '../ui/team-map.js';
 import { render } from '../ui/views/render.js';
+import { forgetWorkspacePin } from '../ui/views/group-planets.js';
 
 function countDestinations() {
   const destinations = page.groups.reduce((total, group) => total + group.links.reduce(
@@ -66,6 +67,7 @@ export function start() {
   // The store is the only writer of the map. This copies its state for the
   // screens, then redraws, exactly once per change.
   store.subscribe((state, kind) => {
+    if (kind === 'reset') forgetWorkspacePin(state.workspace);
     page.showStoreState(state);
     countDestinations();
     refreshTeamUpdateLinks();

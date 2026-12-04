@@ -2656,36 +2656,92 @@ prompt for credentials:i:1\r
   }
 
   // src/ui/views/group-planets.js
-  var pendingGroup = null;
-  function setGroupExpanded(cluster, expanded = !0) {
+  var pins = /* @__PURE__ */ new Map(), pendingGroup = null, renderedWorkspace = null, renderedSystem = null;
+  function pinAt(sunIndex, planet) {
+    let sun = groups[sunIndex];
+    return !sun || !isGroup(sun.links[planet]) ? null : { id: sun.id, team: !!sun.team, planet, planets: JSON.stringify(sun.links) };
+  }
+  function pinFor(button) {
+    return renderedWorkspace !== activeWorkspace() || !app.contains(button) ? null : pinAt(Number(button.dataset.sun), Number(button.dataset.planet));
+  }
+  function samePin(a, b) {
+    return a?.id === b.id && a.team === b.team && a.planet === b.planet && a.planets === b.planets;
+  }
+  function renderedButton(pin) {
+    let index = groups.findIndex((sun) => sun.id === pin.id && !!sun.team === pin.team);
+    return (
+      /** @type {HTMLButtonElement | null} */
+      app.querySelector(`button.group-planet[data-sun="${index}"][data-planet="${pin.planet}"]`)
+    );
+  }
+  function setGroupExpanded(cluster, expanded) {
     cluster.classList.toggle("pinned", expanded), cluster.querySelector(".group-planet")?.setAttribute("aria-expanded", String(expanded));
   }
   function focusMapItem(node, preventScroll = !0) {
     let containers = [node.closest(".home-orbit"), node.closest(".planet-cluster, .overflow-planet")];
-    node.dataset.kind === "moon" && containers[1]?.classList.contains("group-cluster") && setGroupExpanded(containers[1]);
     for (let container of containers) container?.classList.add("restoring-map-focus");
     node.focus({ preventScroll });
     for (let container of containers) container?.classList.remove("restoring-map-focus");
     return document.activeElement === node;
   }
   function collapseGroup() {
-    let cluster = app.querySelector(".pinned");
-    return cluster ? (cluster.contains(document.activeElement) && !document.activeElement?.matches(".group-planet") && cluster.querySelector(".group-planet")?.focus(), setGroupExpanded(cluster, !1), !0) : !1;
+    let cluster = app.querySelector(".pinned"), button = (
+      /** @type {HTMLButtonElement | null | undefined} */
+      cluster?.querySelector(".group-planet")
+    );
+    if (!cluster || !button || cluster.closest("[hidden]")) return !1;
+    let pin = pinFor(button);
+    return !pin || !samePin(pins.get(activeWorkspace()), pin) ? !1 : (cluster.contains(document.activeElement) && document.activeElement !== button && button.focus(), pins.delete(activeWorkspace()), setGroupExpanded(cluster, !1), !0);
+  }
+  function showPin(button, pin) {
+    let previous = app.querySelector(".pinned");
+    previous && setGroupExpanded(previous, !1), pins.set(activeWorkspace(), pin), button.parentElement && setGroupExpanded(button.parentElement, !0);
+  }
+  function pinGroup(button) {
+    let pin = pinFor(button);
+    pin && showPin(button, pin);
+  }
+  function toggleGroupPin(button) {
+    let pin = pinFor(button);
+    pin && (samePin(pins.get(activeWorkspace()), pin) && button.getAttribute("aria-expanded") === "true" ? collapseGroup() : showPin(button, pin));
+  }
+  function forgetWorkspacePin(workspace) {
+    pins.delete(workspace), pendingGroup?.workspace === workspace && (pendingGroup = null);
+  }
+  function cancelOtherWorkspaceSelection() {
+    pendingGroup && pendingGroup.workspace !== activeWorkspace() && (pendingGroup = null);
   }
   function openGroup(sun, planet) {
-    let id = groups[sun]?.id;
-    if (!id) return;
-    let route = `group/${encodeURIComponent(id)}`;
-    pendingGroup = { id, planet }, setFindQuery(""), quickFind.value = "", location.hash === `#${route}` ? revealPendingGroup(id) : location.hash = route;
+    let workspace = activeWorkspace();
+    if (renderedWorkspace !== workspace) return;
+    let pin = pinAt(sun, planet);
+    if (!pin) return;
+    let hash = `#group/${encodeURIComponent(pin.id)}`;
+    pendingGroup = { workspace, pin }, setFindQuery(""), quickFind.value = "", location.hash !== hash ? location.hash = hash : renderedSystem === pin.id && revealPendingGroup();
   }
-  function revealPendingGroup(id) {
+  function revealPendingGroup() {
     let next = pendingGroup;
-    if (pendingGroup = null, !next || id !== next.id) return;
-    let button = (
-      /** @type {HTMLButtonElement|null} */
-      app.querySelector(`.group-planet[data-planet="${next.planet}"]`)
-    ), cluster = button?.parentElement;
-    !button || !cluster || (collapseGroup(), setGroupExpanded(cluster), button.focus(), button.scrollIntoView({ block: "nearest" }));
+    if (pendingGroup = null, !next || next.workspace !== activeWorkspace() || next.pin.id !== renderedSystem || modes.inEditMode()) return !1;
+    let button = renderedButton(next.pin), pin = button && pinFor(button);
+    return !button || !pin || !samePin(pin, next.pin) ? !1 : (showPin(button, pin), button.focus(), button.scrollIntoView({ block: "nearest" }), !0);
+  }
+  function restoreGroupPin(system) {
+    if (renderedWorkspace = activeWorkspace(), renderedSystem = system, revealPendingGroup()) return;
+    let pin = pins.get(renderedWorkspace);
+    if (!pin) return;
+    let sun = (pin.team ? store.state().team : groups).find((sun2) => sun2.id === pin.id && !!sun2.team === pin.team);
+    if (!sun || JSON.stringify(sun.links) !== pin.planets || !isGroup(sun.links[pin.planet])) {
+      forgetWorkspacePin(renderedWorkspace);
+      return;
+    }
+    let planet = JSON.stringify(sun.links[pin.planet]);
+    if (sun.links.some((link, index) => index !== pin.planet && JSON.stringify(link) === planet)) {
+      forgetWorkspacePin(renderedWorkspace);
+      return;
+    }
+    if (modes.inEditMode()) return;
+    let cluster = renderedButton(pin)?.parentElement;
+    cluster && setGroupExpanded(cluster, !0);
   }
 
   // src/ui/dialogs/placeholder.js
@@ -2948,18 +3004,21 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   // src/ui/menu/workspaces.js
   function switchWorkspace(id) {
     if (!loadWorkspaces().some((item) => item.id === id) || (modes.send("switchWorkspace"), !store.switchWorkspace(id))) return;
-    updateWorkspaceSwitch();
+    cancelOtherWorkspaceSelection(), updateWorkspaceSwitch();
     let sunId = systemIdFromHash(location.hash);
     location.hash && location.hash !== "#" && !groups.some((sun) => sun.id === sunId) ? location.hash = "" : hooks.render(), offerDueRoutines(), showBackupReminder();
   }
   function addWorkspace(name, start2) {
-    return store.addWorkspace(name, start2);
+    let id = store.addWorkspace(name, start2);
+    return forgetWorkspacePin(id), id;
   }
   function renameWorkspace2(id, name) {
     renameWorkspace(id, name), updateWorkspaceSwitch();
   }
   function removeWorkspace(id) {
-    id !== "main" && (store.removeWorkspace(id) ? switchWorkspace("main") : updateWorkspaceSwitch());
+    if (id === "main") return;
+    let wasOpen = store.removeWorkspace(id);
+    forgetWorkspacePin(id), wasOpen ? switchWorkspace("main") : updateWorkspaceSwitch();
   }
   function updateWorkspaceSwitch() {
     let select = (
@@ -4091,7 +4150,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       /** @type {HTMLAnchorElement & HTMLButtonElement} */
       element(match.id || group || download || template || oversized ? "button" : "a", "find-item")
     );
-    match.id ? (node.type = "button", node.addEventListener("click", () => {
+    (match.id || group) && node.classList.add("find-navigate"), match.id ? (node.type = "button", node.addEventListener("click", () => {
       location.hash = `group/${encodeURIComponent(match.id)}`;
     })) : group ? (node.type = "button", node.addEventListener("click", () => openGroup(match.indices[0], match.indices[1]))) : template ? (node.type = "button", node.dataset.template = "true", node.addEventListener("click", () => askForVariables(match.destination, node))) : download ? (node.type = "button", node.addEventListener("click", () => downloadRdp(match.destination, presets)), node.title = `Download Remote Desktop connection for ${match.name}`) : oversized ? rdpSizeButton(node, match.name) : clientUrl !== null ? (node.href = clientUrl, node.title = `Open Remote Desktop Connection for ${match.name}`) : (node.href = match.destination.url, node.target = "_blank", node.rel = "noopener noreferrer"), match.indices && !group && (node.dataset.destination = match.indices.join(":")), node.append(element("span", "find-kind", match.kind), findCopy(match));
     let arrow = element("span", "find-arrow");
@@ -4286,7 +4345,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   function render2() {
     modes.send("render"), updateMapLabelSizes();
     let id = systemIdFromHash(location.hash), group = groups.find((item) => item.id === id);
-    modes.send(group ? "openSystem" : "toGalaxy"), group ? renderDetail(group) : renderHome(), layoutOrbits(), editToggle().hidden = !1, updateEditBar(), window.scrollTo({ top: 0, behavior: "instant" }), revealPendingGroup(group?.id ?? null);
+    modes.send(group ? "openSystem" : "toGalaxy"), group ? renderDetail(group) : renderHome(), layoutOrbits(), editToggle().hidden = !1, updateEditBar(), window.scrollTo({ top: 0, behavior: "instant" }), restoreGroupPin(group?.id ?? null);
   }
 
   // src/ui/find/palette.js
@@ -4511,7 +4570,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   }
   function start() {
     findPageElements(), readPreferences(), setDefaultWorkspaces(Array.isArray(window.ORBIT_WORKSPACES) ? window.ORBIT_WORKSPACES : []), refreshBackdrop(), settingsTrigger.replaceChildren(icon("settings")), document.querySelector("#menu-close")?.replaceChildren(icon("x")), store.subscribe((state, kind) => {
-      showStoreState(state), countDestinations(), refreshTeamUpdateLinks(), refreshDevToolboxMovedNotice(), kind !== "switch" && render2(), updateRemovalNotice();
+      kind === "reset" && forgetWorkspacePin(state.workspace), showStoreState(state), countDestinations(), refreshTeamUpdateLinks(), refreshDevToolboxMovedNotice(), kind !== "switch" && render2(), updateRemovalNotice();
     }), modes.subscribe((next, previous, event) => {
       let held = (state) => state.mode === "pressed" || state.mode === "dragging";
       if (held(previous) && !held(next) && gestureEnded(previous.mode === "dragging", event), previous.overlay !== next.overlay) {
@@ -5557,7 +5616,7 @@ ${preset.settings}`, `the ${preset.name} preset`);
     if (dx) return neighbor(planets, planet, dx);
     if (dy > 0) {
       let moon = cluster.querySelector(".moon-link");
-      return moon && planet.matches(".group-planet") && !cluster.classList.contains("pinned") && !modes.inEditMode() && (collapseGroup(), setGroupExpanded(cluster)), moon;
+      return moon && planet.matches(".group-planet") && !modes.inEditMode() && pinGroup(planet), moon;
     }
     return container.querySelector(":scope > .home-hub");
   }
@@ -5581,6 +5640,21 @@ ${preset.settings}`, `the ${preset.name} preset`);
   }
 
   // src/ui/views/clicks.js
+  var PIN_PRESERVING_CLICKS = [
+    "#workspace-switch",
+    "#settings-trigger",
+    "#menu-overlay",
+    ".palette-overlay",
+    "#view-toggle",
+    "#edit-toggle",
+    "#edit-done",
+    "#topbar-search",
+    ".brand",
+    ".back-link",
+    ".home-hub",
+    ".list-open",
+    ".find-navigate"
+  ].join(", ");
   function trackDestinationClicks(event) {
     if (event.type === "auxclick" && event.button !== 1) return;
     let node = event.target instanceof Element ? (
@@ -5596,12 +5670,12 @@ ${preset.settings}`, `the ${preset.name} preset`);
   }
   function installClicks() {
     document.addEventListener("click", (event) => {
-      if (event.defaultPrevented || modes.inEditMode() || !(event.target instanceof Element) || event.composedPath().some((node) => node === menuOverlay || node instanceof Element && node.classList.contains("variable-overlay"))) return;
-      let button = event.target.closest("button.group-planet");
-      if (button && app.contains(button) && button.parentElement) {
-        let cluster = button.parentElement, expanded = cluster.classList.contains("pinned");
-        collapseGroup(), expanded || setGroupExpanded(cluster);
-      } else event.target.closest(".pinned") || collapseGroup();
+      if (event.defaultPrevented || modes.inEditMode() || !(event.target instanceof Element) || event.composedPath().some((node) => node instanceof Element && node.matches(PIN_PRESERVING_CLICKS))) return;
+      let button = (
+        /** @type {HTMLButtonElement | null} */
+        event.target.closest("button.group-planet")
+      );
+      button && app.contains(button) ? toggleGroupPin(button) : event.target.closest(".pinned") || collapseGroup();
     }), document.addEventListener("click", trackDestinationClicks), document.addEventListener("auxclick", trackDestinationClicks), document.addEventListener("click", (event) => {
       if (!event.shiftKey || modes.inEditMode() || !(event.target instanceof Element)) return;
       let node = (

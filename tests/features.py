@@ -1855,6 +1855,225 @@ def f26_oversized_preset(ctx):
     print(f"PASS F26 oversized RDP preset ({mode})")
 
 
+def f30_workspace_pins(ctx):
+    page, mode = ctx.page, ctx.mode
+    install_team_fixture(ctx, {"groups": [
+        {"id": "earlier", "name": "Earlier Team", "links": [{"name": "Welcome", "url": "https://example.test/welcome"}]},
+        {"id": "ops", "name": "Ops", "links": [{"name": "Team Pins", "type": "group", "moons": [
+            {"name": "Team Link", "url": "https://example.test/team"},
+        ]}]},
+    ]})
+    fresh(ctx)
+    page.evaluate("localStorage.setItem('orbit:animations', 'false')")
+    page.reload(wait_until="load")
+    save_map_js(page, """const alpha = next.find(sun => sun.id === 'alpha');
+      alpha.links[0] = {name: 'Main Pins', type: 'group', moons: [
+        {name: 'Main Link', url: 'https://example.test/main'}]};
+      while (alpha.links.length < 8) {
+        const index = alpha.links.length;
+        alpha.links.push({name: `Extra ${index}`, url: `https://example.test/${index}`});
+      }
+      alpha.links.push({name: 'Overflow Pins', type: 'group', moons: [
+        {name: 'Overflow Link', url: 'https://example.test/overflow'}]});""")
+    add_workspace(page, "Work", "A copy of this workspace")
+    save_map_js(page, """const alpha = next.find(sun => sun.id === 'alpha');
+      alpha.links[0].name = 'Work Pins';
+      alpha.links[0].moons[0].name = 'Work Link';""")
+    add_workspace(page, "Other", "An empty map")
+    picker = page.locator("#workspace-switch")
+    sun = page.get_by_role("button", name="Open Alpha system", exact=False)
+
+    def group(name):
+        return page.locator("button.group-planet").filter(has_text=name)
+
+    def pin(name, key=None):
+        button = group(name)
+        if page.locator(".home-view:not(.list-view)").count():
+            hub = page.get_by_role("button", name="Open team Ops system", exact=False) if name == "Team Pins" else sun
+            hub.hover()
+        if key:
+            button.press(key)
+        else:
+            button.click()
+        expect(button).to_have_attribute("aria-expanded", "true")
+        if key == "ArrowDown":
+            expect(button.locator("..").locator(".moon-link").first).to_be_focused()
+        picker.focus()
+        page.mouse.move(20, 200)
+
+    def pinned(name, link):
+        button = group(name)
+        expect(button, f"{mode}: {name} is restored").to_have_attribute("aria-expanded", "true", timeout=2000)
+        expect(button.locator("..").get_by_text(link, exact=True)).to_be_visible()
+        check(button.evaluate("el => getComputedStyle(el).boxShadow.includes('0px 0px 0px 2px')"),
+              f"{mode}: {name} has the pin ring")
+
+    picker.select_option("main")
+    before = page.evaluate("JSON.stringify(localStorage)")
+    pin("Main Pins")
+    pinned("Main Pins", "Main Link")
+    check(page.evaluate("JSON.stringify(localStorage)") == before, f"{mode}: pinning writes no preferences")
+    picker.select_option("work")
+    expect(group("Work Pins")).to_have_attribute("aria-expanded", "false")
+    pin("Work Pins")
+    check(not popups(page, lambda: picker.select_option("main")), f"{mode}: restoring a pin opens no tabs")
+    pinned("Main Pins", "Main Link")
+    expect(picker).to_be_focused()
+    picker.select_option("work")
+    pinned("Work Pins", "Work Link")
+
+    def palette(text, mouse=False):
+        page.keyboard.press("Control+k")
+        page.locator(".palette-input").fill(text)
+        if mouse:
+            page.locator(".palette-option").filter(has_text=text).first.click()
+        else:
+            page.keyboard.press("Enter")
+
+    open_settings(page)
+    page.locator(".workspace-row").filter(has_text="Main").get_by_role("button", name="Switch").click()
+    close_menu(page)
+    pinned("Main Pins", "Main Link")
+    page.locator("#view-toggle").click()
+    expect(page.locator(".galaxy-list")).to_contain_text("Main Pins")
+    palette("Switch to workspace: Work", mouse=True)
+    expect(page.locator(".galaxy-list")).to_contain_text("Work Pins")
+    page.locator("#view-toggle").click()
+    pinned("Work Pins", "Work Link")
+
+    finder = page.locator("#quick-find")
+    finder.fill("pins")
+    palette("Switch to workspace: Main")
+    expect(finder).to_have_value("pins")
+    expect(group("Main Pins")).to_be_hidden()
+    page.mouse.click(20, 200)
+    finder.focus()
+    page.keyboard.press("Escape")
+    pinned("Main Pins", "Main Link")
+    page.locator("#edit-toggle").click()
+    expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+    picker.select_option("work")
+    expect(group("Work Pins")).to_have_attribute("aria-expanded", "false")
+    page.locator("#edit-done").click()
+    pinned("Work Pins", "Work Link")
+    picker.select_option("main")
+
+    sun.click()
+    expect(page.locator(".detail-heading")).to_contain_text("Alpha")
+    pinned("Main Pins", "Main Link")
+    # Merely returning focus to a moon in another group leaves Main's pin alone.
+    overflow = group("Overflow Pins")
+    overflow.focus()
+    overflow_link = overflow.locator("..").get_by_text("Overflow Link", exact=True)
+    overflow_link.focus()
+    page.keyboard.press("e")
+    expect(page.locator(".editor-pane")).to_contain_text("Edit Overflow Link")
+    close_menu(page)
+    expect(overflow_link).to_be_focused()
+    expect(overflow).to_have_attribute("aria-expanded", "false")
+    pinned("Main Pins", "Main Link")
+    pin("Overflow Pins", "Enter")
+    expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+    palette("Switch to workspace: Work", mouse=True)
+    expect(page.locator(".detail-heading")).to_contain_text("Alpha")
+    pinned("Work Pins", "Work Link")
+    picker.select_option("main")
+    pinned("Overflow Pins", "Overflow Link")
+    picker.select_option("other")
+    expect(page.locator(".home-view")).to_be_visible()
+    picker.select_option("main")
+    expect(overflow).to_have_count(0)
+    sun.click()
+    pinned("Overflow Pins", "Overflow Link")
+
+    page.locator(".back-link").click()
+    finder.fill("Main Pins")
+    page.locator("button.find-item").filter(has_text="Main Pins").click()
+    expect(group("Main Pins")).to_be_focused()
+    pinned("Main Pins", "Main Link")
+    expect(overflow).to_have_attribute("aria-expanded", "false")
+
+    def check_dismissal(action):
+        before = page.evaluate("JSON.stringify(localStorage)")
+        action()
+        expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+        check(page.evaluate("JSON.stringify(localStorage)") == before, f"{mode}: dismissal writes no preferences")
+        picker.select_option("work")
+        picker.select_option("main")
+        expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+
+    check_dismissal(group("Main Pins").click)
+    pin("Main Pins", "ArrowDown")
+    check_dismissal(lambda: page.mouse.click(20, 200))
+    pin("Main Pins", "Enter")
+    check_dismissal(lambda: page.keyboard.press("Escape"))
+    group("Main Pins").hover()
+    group("Main Pins").focus()
+    expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+    picker.select_option("work")
+    picker.select_option("main")
+    expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+
+    alpha = "const alpha = next.find(sun => sun.id === 'alpha');"
+    pin("Main Pins")
+    save_map_js(page, "next.find(sun => sun.id === 'beta').name = 'Renamed Beta'")
+    pinned("Main Pins", "Main Link")
+    save_map_js(page, alpha + "[alpha.links[0], alpha.links[1]] = [alpha.links[1], alpha.links[0]]")
+    expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+    pin("Main Pins")
+    save_map_js(page, alpha + """alpha.links[1] = {name: 'Main Pins', type: 'group', moons: [
+      {name: 'Replacement Link', url: 'https://example.test/replacement'}]};""")
+    expect(group("Main Pins")).to_have_attribute("aria-expanded", "false")
+    pin("Main Pins")
+    save_map_js(page, alpha + "alpha.links.splice(1, 1)")
+    expect(page.locator(".pinned")).to_have_count(0)
+    save_map_js(page, alpha + """const twin = {name: 'Twin', type: 'group', moons: [
+        {name: 'Twin Link', url: 'https://example.test/twin'}]};
+      alpha.links.unshift(twin, twin);""")
+    page.locator(".back-link").click()
+    sun.hover()
+    group("Twin").first.click()
+    expect(group("Twin").first).to_have_attribute("aria-expanded", "true")
+    picker.select_option("work")
+    picker.select_option("main")
+    expect(page.locator(".pinned")).to_have_count(0)
+
+    def hide_team(name):
+        open_editor(page)
+        tree(page, "editor-tree-sun", name).click()
+        page.get_by_role("button", name="Hide this team sun", exact=True).click()
+        close_menu(page)
+
+    pin("Team Pins")
+    hide_team("Earlier Team")
+    pinned("Team Pins", "Team Link")
+    expect(group("Team Pins")).to_have_attribute("data-sun", "0")
+    hide_team("Ops")
+    expect(group("Team Pins")).to_have_count(0)
+    open_settings(page)
+    page.locator(".team-settings .editor-list-row").filter(has_text="Ops").get_by_role("button", name="Show").click()
+    close_menu(page)
+    pinned("Team Pins", "Team Link")
+    reset_to_file_data(page)
+    expect(group("Team Pins")).to_have_attribute("aria-expanded", "false")
+
+    picker.select_option("work")
+    pin("Team Pins")
+    picker.select_option("main")
+    open_settings(page)
+    page.locator(".workspace-row").filter(has_text="Work").get_by_role("button", name="Remove").click()
+    close_menu(page)
+    add_workspace(page, "Work", "An empty map")
+    expect(group("Team Pins")).to_have_attribute("aria-expanded", "false")
+    pin("Team Pins")
+    check(page.evaluate("localStorage.getItem('orbit:workspace')") == "work",
+          f"{mode}: the active workspace preference is saved")
+    page.reload(wait_until="load")
+    expect(picker).to_have_value("work")
+    expect(group("Team Pins")).to_have_attribute("aria-expanded", "false")
+    print(f"PASS F30 workspace pins ({mode})")
+
+
 def f30_group_planets(ctx):
     page, mode = ctx.page, ctx.mode
     fresh(ctx)
@@ -3345,7 +3564,7 @@ CHECKS = (f01_recent_favorites, f02_open_all, f03_search, f04_palette, f06_bulk_
           f16_open_all_favorites, f17_routines, f18_arrival, f19_notes, f20_variables, f20_placeholder_focus, f21_quick_add,
           f22_workspaces, f22_system_routes, f23_link_packs, f24_backups, f24_constructor_backup, f25_team_updates, f25_team_update_identity,
           f26_presets, f26_team_presets,
-          f26_oversized_preset, f27_reset_workspace, f28_offers_per_workspace, f29_sun_picker, f30_group_planets,
+          f26_oversized_preset, f27_reset_workspace, f28_offers_per_workspace, f29_sun_picker, f30_group_planets, f30_workspace_pins,
           f31_edit_links_layout, f32_button_tips, f33_edit_from_map, f34_remove_map_items, f34_moon_undo_identity,
           f35_item_editor_toolbar, f36_sun_row_actions, f37_child_row_actions,
           f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal)

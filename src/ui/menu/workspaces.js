@@ -12,6 +12,7 @@ import { offerDueRoutines } from '../notices/routine-offer.js';
 import { modes } from '../page-modes.js';
 import { groups } from '../page.js';
 import { systemIdFromHash } from '../system-route.js';
+import { cancelOtherWorkspaceSelection, forgetWorkspacePin } from '../views/group-planets.js';
 
 /**
  * @param {any} base
@@ -34,6 +35,7 @@ export function switchWorkspace(id) {
   // The store loads the workspace's map; its subscriber copies it but leaves
   // the redraw to this function.
   if (!store.switchWorkspace(id)) return;
+  cancelOtherWorkspaceSelection();
   updateWorkspaceSwitch();
   // A System from another workspace does not exist here.
   const sunId = systemIdFromHash(location.hash);
@@ -50,7 +52,11 @@ export function switchWorkspace(id) {
  * @param {any} name
  * @param {any} start
  */
-export function addWorkspace(name, start) { return store.addWorkspace(name, start); }
+export function addWorkspace(name, start) {
+  const id = store.addWorkspace(name, start);
+  forgetWorkspacePin(id);
+  return id;
+}
 
 /**
  * @param {any} id
@@ -66,7 +72,9 @@ export function renameWorkspace(id, name) {
  */
 export function removeWorkspace(id) {
   if (id === 'main') return;
-  if (store.removeWorkspace(id)) switchWorkspace('main');
+  const wasOpen = store.removeWorkspace(id);
+  forgetWorkspacePin(id);
+  if (wasOpen) switchWorkspace('main');
   else updateWorkspaceSwitch();
 }
 

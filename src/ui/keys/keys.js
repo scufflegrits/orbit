@@ -7,7 +7,7 @@ import { handlePaletteKey, handlePaletteShortcut } from '../find/palette.js';
 import { hideTooltip } from '../tooltip.js';
 import { closeMenu } from '../menu/menu.js';
 import { handleMapEditKey } from '../views/edit-buttons.js';
-import { collapseGroup, setGroupExpanded } from '../views/group-planets.js';
+import { collapseGroup, pinGroup } from '../views/group-planets.js';
 import { modes } from '../page-modes.js';
 import { app, menuOverlay, quickFind, setFindQuery, topbarSearch } from '../page.js';
 
@@ -169,10 +169,7 @@ function planetTarget(planet, [dx, dy]) {
   if (dx) return neighbor(planets, planet, dx);
   if (dy > 0) {
     const moon = cluster.querySelector('.moon-link');
-    if (moon && planet.matches('.group-planet') && !cluster.classList.contains('pinned') && !modes.inEditMode()) {
-      collapseGroup();
-      setGroupExpanded(cluster);
-    }
+    if (moon && planet.matches('.group-planet') && !modes.inEditMode()) pinGroup(planet);
     return moon;
   }
   return container.querySelector(':scope > .home-hub');

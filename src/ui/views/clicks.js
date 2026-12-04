@@ -3,10 +3,16 @@
 // open it with all its moons. Moved in rewrite phase 5.
 import { itemAt } from '../../core/destination.js';
 import { modes } from '../page-modes.js';
-import { collapseGroup, setGroupExpanded } from './group-planets.js';
+import { collapseGroup, toggleGroupPin } from './group-planets.js';
 import { noteOpened } from './favorites.js';
 import { openAll } from './open.js';
-import { app, groups, menuOverlay } from '../page.js';
+import { app, groups } from '../page.js';
+
+const PIN_PRESERVING_CLICKS = [
+  '#workspace-switch', '#settings-trigger', '#menu-overlay', '.palette-overlay',
+  '#view-toggle', '#edit-toggle', '#edit-done', '#topbar-search', '.brand',
+  '.back-link', '.home-hub', '.list-open', '.find-navigate',
+].join(', ');
 
 /** @param {MouseEvent} event */
 function trackDestinationClicks(event) {
@@ -27,14 +33,10 @@ function trackDestinationClicks(event) {
 export function installClicks() {
   document.addEventListener('click', event => {
     if (event.defaultPrevented || modes.inEditMode() || !(event.target instanceof Element) ||
-        event.composedPath().some(node => node === menuOverlay ||
-          (node instanceof Element && node.classList.contains('variable-overlay')))) return;
-    const button = event.target.closest('button.group-planet');
-    if (button && app.contains(button) && button.parentElement) {
-      const cluster = button.parentElement;
-      const expanded = cluster.classList.contains('pinned');
-      collapseGroup();
-      if (!expanded) setGroupExpanded(cluster);
+        event.composedPath().some(node => node instanceof Element && node.matches(PIN_PRESERVING_CLICKS))) return;
+    const button = /** @type {HTMLButtonElement | null} */ (event.target.closest('button.group-planet'));
+    if (button && app.contains(button)) {
+      toggleGroupPin(button);
     } else if (!event.target.closest('.pinned')) {
       collapseGroup();
     }
