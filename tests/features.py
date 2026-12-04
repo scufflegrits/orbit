@@ -3419,6 +3419,24 @@ def f43_settings_layout(ctx):
                    rect(link.querySelector('.icon')).width === 17 && rect(link.querySelector('.icon')).height === 17) &&
                ['fontFamily', 'fontSize', 'fontWeight', 'color'].every(key => label(edit)[key] === label(theme)[key]);
     }"""), f"{mode}: Edit links matches Theme and the help icons share one size")
+    font = look.get_by_label("Font", exact=True)
+    size = look.get_by_label("Font size", exact=True)
+    font.select_option("classic")
+    page.evaluate("document.fonts.ready")
+    for scale in ("small", "standard", "large", "extra"):
+        size.select_option(scale)
+        check(look.locator("select:visible").evaluate_all("""controls => controls.every(control => {
+            const row = control.closest('.setting-row');
+            const style = getComputedStyle(control);
+            const box = control.getBoundingClientRect();
+            return style.fontSize === getComputedStyle(row.querySelector('strong')).fontSize &&
+                   style.fontWeight === '400' && box.height >= 40 &&
+                   (box.left >= row.querySelector('.setting-copy').getBoundingClientRect().right ||
+                    box.top >= row.querySelector('.setting-copy').getBoundingClientRect().bottom) &&
+                   box.right <= row.getBoundingClientRect().right;
+        })"""), f"{mode}: dropdown sizes and labels fit at {scale}")
+    size.select_option("standard")
+    font.select_option("inter")
     particles = look.get_by_label("Particles", exact=True)
     check(particles.is_hidden(), f"{mode}: Particles starts hidden")
     look.get_by_label("Background", exact=True).select_option("constellations")

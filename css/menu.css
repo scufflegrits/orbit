@@ -131,14 +131,18 @@ html:has(.menu-sheet.editor-page-mode) { overflow: hidden; }
 .setting-copy strong { color: var(--text); font-size: calc(14px * var(--font-scale)); }
 .setting-copy small { font-size: calc(11px * var(--font-scale)); }
 .setting-row input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--theme-accent); cursor: pointer; }
+html[data-font-size="extra"] .setting-row:has(select) { flex-wrap: wrap; }
+html[data-font-size="extra"] .setting-row:has(select) .setting-copy { flex: 1 1 9em; }
 .setting-row select {
+  flex-shrink: 0;
+  min-height: 40px;
   min-width: 160px;
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--surface-input);
   color: var(--text);
-  font: calc(12px * var(--font-scale)) var(--font-body);
+  font: 400 calc(14px * var(--font-scale)) var(--font-body);
   cursor: pointer;
 }
 .rdp-setup {
