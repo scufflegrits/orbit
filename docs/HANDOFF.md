@@ -76,13 +76,13 @@ Other docs: [README.md](../README.md) (user guide), [RELEASING.md](RELEASING.md)
 
 ## Things to know before changing code
 
-**Map schema.** `{ groups: [sun…], routines?, rdpPresets? }`. A sun has `id`, `name`, `description`, `color`, `links` (planets), optional `icon`. A link is a website (`url`) or Remote Desktop destination (`type: 'rdp'`, `host`, optional profile). A planet is a link with `moons`, or a group with `name`, `type: 'group'`, `moons`, and optional `tags` and `note`. Each moon is a link. Optional fields are dropped when empty. Web URLs may contain up to five `{placeholders}` (`PLACEHOLDER`, `templateNames`, `fillTemplate`). Routines are `{id, name, links: [{key, name}], schedule?: {time, days}}`; presets are `{id, name, settings}` (`.rdp` lines, never passwords).
+**Map schema.** `{ groups: [sun…], routines?, rdpPresets? }`. A sun has `id`, `name`, `description`, `color`, `links` (planets), optional `icon`. A destination is a website (`url`), Remote Desktop (`type: 'rdp'`, `host`, optional profile), or SSH (`type: 'ssh'`, `host`, optional `username` and `port`). A planet is a destination with `moons`, or a group with `name`, `type: 'group'`, `moons`, and optional `tags` and `note`. Each moon is a destination. Optional fields are dropped when empty. Web URLs may contain up to five `{placeholders}` (`PLACEHOLDER`, `templateNames`, `fillTemplate`). Routines are `{id, name, links: [{key, name}], schedule?: {time, days}}`; presets are `{id, name, settings}` (`.rdp` lines, never passwords).
 
 **Saving.** Every change goes through `saveMap(data, label)` (editors call `applyEditorChange(next, after, { label, routines?, rdpPresets? })`). It strips team suns, validates, stores, records the previous map in version history (last 20; `label === false` skips), keeps routines and presets unless given, bumps `mapRevision`, and counts a change for the backup reminder. The first save containing a group marks storage version 1. Before replacing an unreadable map, the store preserves the raw text under that map key with an `:unreadable` suffix. Orbit 3.0.2 and earlier can overwrite saved group maps if run with the same browser storage.
 
 **Team map.** Team suns sit at the front of the same `groups` array, marked `team: true` with ids prefixed `team:`, so every path index is a combined index. Editors, drag, Move/Copy targets, and Quick add skip or refuse them. In tests, a page's `copyGroups()` therefore has the team sun at index 0 when a team map is loaded.
 
-**Destination keys.** `destinationKey(item)` is a normalized URL or `rdp:host[:port]` for a link, and `null` for a group planet. Imports match group planets case-insensitively by name within a sun. Recents, favorites of team links, routines, duplicates, merge import, link packs, link-check results, and team update notices all match on it; `pathsForKey` finds an item's current position.
+**Destination keys.** `destinationKey(item)` is a normalized URL, `rdp:host` for a Remote Desktop link, or an SSH key containing normalized host, case-sensitive username, and optional port. It returns `null` for a group planet. Imports match group planets case-insensitively by name within a sun. Recents, favorites of team links, routines, duplicates, merge import, link packs, link-check results, and team update notices all match on it; `pathsForKey` finds an item's current position.
 
 **Workspaces.** `src/state/workspaces.js` keeps the merged display list separate from `orbit:workspaces:v1`, which stores only user-created workspaces and renamed defaults. Bundled defaults come from `workspaces-data.js`; `orbit:workspaces:removed:v1` remembers removed defaults. Main keeps the original map, undo, and history keys (so pre-2.2 maps stay put); other workspaces append `:<id>`. Preferences and team data are shared. `orbit:notice:dev-toolbox-moved` records the one-time prompt about Main's former Dev Toolbox sun.
 
@@ -110,18 +110,18 @@ Local tests use Python Playwright with its Chromium. Each runner checks file mod
 | `tests/drag_drop.py` | DD checks (`--phase 1\|2`) | 15 passed (phase 1), 31 passed (phase 2, with DD18) |
 | `tests/orbit_sizes.py` | OS01–OS06, OS08–OS12 at 1920×1080 | 23 passed |
 | `tests/pending_checks.py` | B09, B11, milestones 15–17 (`--only`) | 21 passed |
-| `tests/features.py` | F01–F46, no F05 (F42 is in `default_workspaces.py`) | 88 `PASS F` lines (44 checks × 2 modes) |
+| `tests/features.py` | F01–F47, no F05 (F42 is in `default_workspaces.py`) | Release run below |
 | `npm run check` | Type-checks JavaScript with TypeScript (`tsc --noEmit -p jsconfig.json`). Layer, bundle, and icon checks run separately with `npm run check:layers`, `npm run check:bundle`, and `npm run check:icons`. | passed |
 | `npm run test:unit` | Node tests in `src/**/*.test.js`: examples, property tests, and differential tests against 2.2.1 (`tests/oracle/`). A deliberate behavior change fails its differential test: update the expected result there, don't delete the test | 225 passed |
 | `tests/behavior_check.mjs` | 2.2.1's pure rules (V, D, S, M), read from tag `v2.2.1` | 22 passed |
 | `tests/mode_rules_check.py` | Interaction-mode rules MR01–MR12 | 23 passed |
 | `tests/data_compat_check.py` | The 2.2 storage fixture reads back as recorded | passed |
-| `tests/services_check.py` | Pop-up allowance and team-map sources in server mode | 15 passed |
+| `tests/services_check.py` | Pop-up allowance and team-map sources in server mode | 18 passed |
 | `tests/default_workspaces.py` | F42: the default Dev Toolbox workspace (five suns, 31 destinations) | 6 passed |
 | `tests/release_smoke.py` | The page loads Main and Dev Toolbox with no test hook | 3 passed |
 | `tests/perf_compare.py` | The performance recipe (`--baseline`, `--against REF [--quick]`) | baseline recorded |
 
-Last checked 2026-11-26 (Orbit 3.1.0, plus Structurizr and the tab icon). Edge 158 on the VM, per mode (file and server): drag 15, features 45 `PASS` lines, sizes 12, pending 11, compatibility 1, services 6, defaults 3.
+Last checked 2026-12-04 for Orbit 4.0.0. Local Chromium: 246 Node tests, milestone matrix 39, drag 15 and 31, sizes 23, pending 21, features 114 PASS lines, services 18, mode rules 23, SSH compatibility 4, release smoke 3, and behavior 22; type, layer, bundle, icon, sync, and defaults checks passed. Edge 158 on the VM, per mode (file and server): drag 15, features 57 (file) and 58 (server) PASS lines, sizes 12, pending 11, compatibility 1, services 6, and defaults 3.
 
 `drag_drop.py`, `orbit_sizes.py`, `pending_checks.py`, and `features.py` accept `--cdp URL` and `--url PAGE` to drive a remote browser; `features.py` also takes `--target`, `--server-mode`, and `--write-fixture DIR`, and the drag and sizing runners take `--write-fixture DIR`.
 

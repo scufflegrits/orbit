@@ -3,7 +3,7 @@
 "use strict";
 (() => {
   // src/app/version.js
-  var APP_VERSION = "3.2.0";
+  var APP_VERSION = "4.0.0";
 
   // src/core/ssh.js
   var DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i, ALIAS = /^[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?$/i, USERNAME = /^[a-z0-9_][a-z0-9_.-]{0,63}$/i;

@@ -2,9 +2,22 @@
 
 What changed in each version of Orbit, newest first. Your version is shown in Settings → About.
 
-## Unreleased
+## 4.0.0 — 2026-12-04
 
-- **SSH links.** Planets and moons can open a Windows Terminal session after you confirm the destination in a native dialog. The editor can also copy the SSH command for manual use. SSH links require this build or later when saved or shared in a map.
+### New
+
+- **SSH links.** Planets and moons can open a Windows Terminal session after you confirm the destination in a native dialog. The editor can also copy the SSH command for manual use. Supports DNS names, IPv4 addresses, and SSH aliases.
+- **Group pins are kept per workspace** while you switch between workspaces, so each workspace returns to its own open group.
+
+### Changed
+
+- **Saved maps can now contain SSH links.** Orbit 3.2.0 and earlier cannot read these maps. Back up your map before using SSH if you may return to an older release; see the [upgrade note](README.md#windows-ssh-helper).
+
+### Fixed
+
+- **Conflicting workspace edits are rejected** instead of overwriting changes made elsewhere.
+- **Shared Remote Desktop presets and team updates resolve from their source map.** Link checks are tracked by exact URL, and placeholder dialogs keep keyboard focus inside them.
+- **Other map edge cases:** stale removal undo is invalidated after restoring History; editor focus and list actions remain consistent after map changes.
 
 ## 3.2.0 — 2026-11-27
 

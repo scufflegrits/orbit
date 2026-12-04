@@ -106,7 +106,7 @@ You can use `pwsh.exe` with the same arguments. Run the installer again after up
 
 Choose **SSH** in a planet or moon editor and enter a DNS name, IPv4 address, or local SSH alias. Enter a username and port if you want to override your SSH configuration. Clicking the link requests Windows Terminal. The browser may ask to open PowerShell. Choose **Connect** in the Orbit SSH dialog each time. OpenSSH handles login and host-key checks. The editor's **Copy SSH command** works for any valid draft, including on another operating system.
 
-Orbit 3.2.0 cannot read maps containing SSH links. Export a whole-map backup before switching versions on the same browser origin. The older build can fall back to its bundled map and replace the active data on save or reset. Keep SSH links out of shared team files until their readers upgrade.
+The released Orbit 3.2.0 cannot read maps containing SSH links. Export a whole-map backup before using SSH if you may later open the same browser storage in 3.2.0. That older build can fall back to its bundled map and replace the active data on save or reset. Keep SSH links out of shared team files until their readers upgrade.
 
 ## Team map
 
