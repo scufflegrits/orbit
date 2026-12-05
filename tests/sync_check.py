@@ -55,6 +55,12 @@ def main():
         shutil.copy2(ROOT / "workspaces/dev-toolbox.json", root / "workspaces/main.json")
         result = run(root)
         check(result.returncode != 0 and "Invalid workspace id" in result.stderr, "reserved workspace ids are rejected")
+        links_file = root / "links-data.js"
+        previous_links = links_file.read_bytes()
+        (root / "links.json").write_text(json.dumps({"groups": []}))
+        result = run(root)
+        check(result.returncode != 0 and links_file.read_bytes() == previous_links,
+              "invalid workspace preserves the previous links bundle")
         (root / "workspaces/main.json").unlink()
         ssh = {"name": "SSH Workspace", "groups": [{"name": "Build", "links": [
             {"name": "Build server", "type": "ssh", **fixture["valid"][0]["saved"]}
@@ -63,6 +69,11 @@ def main():
         (root / "team.json").write_text(json.dumps({"groups": ssh["groups"]}))
         result = run(root, "--team", str(root / "team.json"))
         check(result.returncode == 0, f"Sync generates workspace and team SSH data: {result.stderr}")
+        previous_workspaces = (root / "workspaces-data.js").read_bytes()
+        (root / "workspaces/ssh-lab.json").unlink()
+        result = run(root, "--team", str(root / "missing-team.json"))
+        check(result.returncode != 0 and (root / "workspaces-data.js").read_bytes() == previous_workspaces,
+              "missing team input preserves the previous workspace bundle")
         for file, variable in [("workspaces-data.js", "ORBIT_WORKSPACES"), ("team-data.js", "ORBIT_TEAM_DATA")]:
             text = (root / file).read_text().split(f"window.{variable} = ", 1)[1]
             data = json.loads(text.removesuffix(";\n"))
