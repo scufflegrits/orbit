@@ -2,6 +2,14 @@
 
 What changed in each version of Orbit, newest first. Your version is shown in Settings → About.
 
+## 4.0.1 — 2026-12-06
+
+### Fixed
+
+- **Clearer group planet and moon actions** in the editor.
+- **Settings layout and readability:** larger dropdown text and controls, aligned help icons and Edit links row, and a compact Edit links button with Back on the right.
+- **Sync validates inputs before updating generated data,** so invalid input does not leave partially updated bundles.
+
 ## 4.0.0 — 2026-12-04
 
 ### New

@@ -6,9 +6,11 @@ Orbit includes **Main** and the default **Dev Toolbox** workspace. Main has nine
 
 **How to use Orbit is in the Help guide, `help.html`.** Open it from your copy of Orbit: the **?** beside each part of Settings, the Help tab, or **Help** in the command palette. This README covers running Orbit, its data files, and setup. (On GitHub, `help.html` shows as source; open it from a downloaded copy.)
 
-## What's new in 4.0
+## What's new in 4.0.1
 
-Orbit 4.0.0 adds SSH destinations, with a native confirmation before each Windows Terminal connection, and remembers each workspace's open group while you switch workspaces. It also fixes workspace save conflicts, shared Remote Desktop presets, and other map and editor edge cases. See [CHANGELOG.md](CHANGELOG.md) for the full release history.
+Orbit 4.0.1 clarifies group planet and moon actions, improves Settings controls and alignment, and validates sync inputs before updating generated data.
+
+Orbit 4.0.0 added SSH destinations, with a native confirmation before each Windows Terminal connection, and remembers each workspace's open group while you switch workspaces. It also fixes workspace save conflicts, shared Remote Desktop presets, and other map and editor edge cases. See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
 Orbit 3.0.0 carried over saved links, routines, workspaces, and settings from 2.2.1. It rebuilt the code underneath (see [Changing Orbit's code](#changing-orbits-code)), so later changes are safer to make. Earlier versions and the full comparison with 2.2.1 are in [CHANGELOG.md](CHANGELOG.md).
 
