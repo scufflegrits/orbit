@@ -266,8 +266,10 @@
           <h2 id="team-map-title">Team map</h2>
           <p>A team map is an Orbit map file that a group shares. Its suns appear first, marked <strong>TEAM</strong>, beside your own.</p>
           <ul>
+            <li>To create one, put the suns and links in a workspace, then use <strong>Edit links → Export → Whole map (JSON)</strong> while that workspace is open. The export contains that workspace's map. Share the JSON file with the team; each person's Orbit needs access to a copy.</li>
             <li>With the local server: <code>python3 serve.py --team /path/to/team-links.json</code>.</li>
-            <li>Opening <code>index.html</code> directly: <code>python3 sync.py --team /path/to/team-links.json</code>. Run <code>python3 sync.py --no-team</code> to remove it.</li>
+            <li>Opening <code>index.html</code> directly: <code>python3 sync.py --team /path/to/team-links.json</code>. Run it again after the JSON changes, or use <code>python3 sync.py --no-team</code> to remove the generated team data.</li>
+            <li>The local server listens only on your computer. It does not host the team file for other people; each person starts Orbit with their own accessible copy. Reload Orbit to see updates.</li>
             <li>Team suns are read-only: they can't be dragged or edited, and they're never saved or exported with your map. Quick find, favorites and recent links include them.</li>
             <li>In Edit links, open a team sun, planet or moon to <strong>Copy</strong> it into your own map, or <strong>Hide this team sun</strong>. Show it again in <a href="#settings-workspaces-and-team">Settings</a>.</li>
             <li>When the team file changes, a notice says how many links are new or removed. <strong>Show what's new</strong> lists them, and <strong>Dismiss</strong> hides the notice until the next change. Changes appear when you reload.</li>
