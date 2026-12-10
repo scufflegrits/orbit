@@ -4662,6 +4662,12 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     return "unknown";
   }
 
+  // src/core/export-filename.js
+  var two = (value) => String(value).padStart(2, "0");
+  function wholeMapExportFilename(date = /* @__PURE__ */ new Date()) {
+    return `orbitlinks-${`${String(date.getFullYear()).padStart(4, "0")}${two(date.getMonth() + 1)}${two(date.getDate())}`}-${two(date.getHours())}${two(date.getMinutes())}.json`;
+  }
+
   // src/core/bookmarks.js
   var BOOKMARK_LIMIT = 2e3, BOOKMARK_BARS = /^(bookmarks bar|bookmarks toolbar|favorites bar|favourites bar|other bookmarks|other favorites|mobile bookmarks)$/i;
   function flattenFolder(folder) {
@@ -4711,7 +4717,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       groups: withoutPlanetIds(personalGroups(groups)),
       ...routines.length ? { routines } : {},
       ...rdpPresets.length ? { rdpPresets } : {}
-    }, "orbit-links.json"), noteBackupMade2();
+    }, wholeMapExportFilename()), noteBackupMade2();
   }
   function reviewCheck(className, checked, parts2) {
     let label = element("label", `editor-check ${className}`), box = (

@@ -42,7 +42,7 @@ The Help guide, [`help.html`](help.html), explains everything. Its sections:
 
 ## Back up your map
 
-Your edits are saved in this browser, separately for opening `index.html` directly and for `serve.py`. In **Settings → Edit links**, use **Export → Whole map (JSON)** for a backup, and **Import → Import a file** to restore it or move it to another browser. **Reset to file data** returns to the project's map; History keeps the previous one. Orbit suggests a backup after 20 changes or 14 days.
+Your edits are saved in this browser, separately for opening `index.html` directly and for `serve.py`. In **Settings → Edit links**, use **Export → Whole map (JSON)** for a backup (saved as `orbitlinks-YYYYMMDD-HHMM.json`, local time), and **Import → Import a file** to restore it or move it to another browser. **Reset to file data** returns to the project's map; History keeps the previous one. Orbit suggests a backup after 20 changes or 14 days.
 
 ## Map files
 

@@ -1,5 +1,6 @@
 // Editor map and item import/export screens.
 import { importKind } from '../../core/import-kind.js';
+import { wholeMapExportFilename } from '../../core/export-filename.js';
 import { validateMap, validItemExport } from '../../core/schema.js';
 import { destinationText, isGroup } from '../../core/destination.js';
 import * as mapOps from '../../core/map-ops.js';
@@ -17,7 +18,7 @@ import { menuContent, groups, rdpPresets, routines } from '../page.js';
 
 export function exportMap() {
   fileIo.downloadJson({ groups: mapOps.withoutPlanetIds(mapOps.personalGroups(groups)), ...(routines.length ? { routines } : {}),
-    ...(rdpPresets.length ? { rdpPresets } : {}) }, 'orbit-links.json');
+    ...(rdpPresets.length ? { rdpPresets } : {}) }, wholeMapExportFilename());
   noteBackupMade();
 }
 

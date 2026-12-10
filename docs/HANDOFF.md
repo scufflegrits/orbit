@@ -41,7 +41,7 @@ Orbit is a local webpage for frequently visited links; no hosting or accounts. S
 ## Run and edit
 
 - Open `index.html` directly (file mode), or run `python3 serve.py` and open `http://localhost:8000` (server mode). `serve.py` binds to `127.0.0.1:8000`; `--port` changes the port and `--team PATH` serves a team map at `/team.json`.
-- The editor saves to the current browser's storage. **Export → Whole map (JSON)** backs up the map. **Import → Import a file** accepts a whole map, an exported sun or planet, or browser bookmarks. The browser never writes `links.json`.
+- The editor saves to the current browser's storage. **Export → Whole map (JSON)** backs up the map as `orbitlinks-YYYYMMDD-HHMM.json` in local time (`src/core/export-filename.js`); **Back up now** calls the same `exportMap()`. **Import → Import a file** accepts a whole map, an exported sun or planet, or browser bookmarks. The browser never writes `links.json`.
 - In the sun and planet editors, planet and moon rows export individual items directly. The read-only team views offer the same row exports. The sun form holds Save, with export and position below it and removal after the planet list.
 - Planet and moon editors associate their sticky Save button with the form using the `form` attribute. Their Move disclosure reuses the existing reorder and cross-parent move actions.
 - Sun rows save personal sun order directly. Team suns stay above them and can be viewed or exported from their rows. Planet and moon rows refresh their child list in place after reorder, removal, or its Undo, preserving the live parent form.
@@ -110,9 +110,9 @@ Local tests use Python Playwright with its Chromium. Each runner checks file mod
 | `tests/drag_drop.py` | DD checks (`--phase 1\|2`) | 15 passed (phase 1), 31 passed (phase 2, with DD18) |
 | `tests/orbit_sizes.py` | OS01–OS06, OS08–OS12 at 1920×1080 | 23 passed |
 | `tests/pending_checks.py` | B09, B11, milestones 15–17 (`--only`) | 21 passed |
-| `tests/features.py` | F01–F47, no F05 (F42 is in `default_workspaces.py`) | Release run below |
+| `tests/features.py` | F01–F48, no F05 (F42 is in `default_workspaces.py`) | Release run below |
 | `npm run check` | Type-checks JavaScript with TypeScript (`tsc --noEmit -p jsconfig.json`). Layer, bundle, and icon checks run separately with `npm run check:layers`, `npm run check:bundle`, and `npm run check:icons`. | passed |
-| `npm run test:unit` | Node tests in `src/**/*.test.js`: examples, property tests, and differential tests against 2.2.1 (`tests/oracle/`). A deliberate behavior change fails its differential test: update the expected result there, don't delete the test | 225 passed |
+| `npm run test:unit` | Node tests in `src/**/*.test.js`: examples, property tests, and differential tests against 2.2.1 (`tests/oracle/`). A deliberate behavior change fails its differential test: update the expected result there, don't delete the test | 248 passed |
 | `tests/behavior_check.mjs` | 2.2.1's pure rules (V, D, S, M), read from tag `v2.2.1` | 22 passed |
 | `tests/mode_rules_check.py` | Interaction-mode rules MR01–MR12 | 23 passed |
 | `tests/data_compat_check.py` | The 2.2 storage fixture reads back as recorded | passed |

@@ -2,6 +2,12 @@
 
 What changed in each version of Orbit, newest first. Your version is shown in Settings → About.
 
+## Unreleased
+
+### Changed
+
+- **Whole-map exports are named by date and time.** **Whole map (JSON)** and **Back up now** save `orbitlinks-YYYYMMDD-HHMM.json` in your local time (for example `orbitlinks-20260102-0304.json`) instead of `orbit-links.json`, so backups no longer overwrite each other. Sun, planet, moon and link-pack exports keep their names.
+
 ## 4.0.1 — 2026-12-06
 
 ### Fixed

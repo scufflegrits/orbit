@@ -1062,6 +1062,19 @@ def capture_download(page, action_js):
     return page.evaluate(f"""() => OrbitTest.captureDownload(() => {{ {action_js}; }})""")
 
 
+def record_download_names(page):
+    """Keep the names of downloads the page starts, and skip the files (works in a remote browser too)."""
+    page.evaluate("""() => {
+      window.__downloadNames = [];
+      HTMLAnchorElement.prototype.click = function () { window.__downloadNames.push(this.download); };
+    }""")
+
+
+def last_download_name(locator):
+    """Click `locator` and return the name of the download it starts."""
+    return locator.evaluate("node => { node.click(); return window.__downloadNames.at(-1); }")
+
+
 # ---- F19 Notes ------------------------------------------------------------------
 
 def f19_notes(ctx):
@@ -1557,6 +1570,55 @@ def f24_constructor_backup(ctx):
     check(page.evaluate("readBackupState().constructor.changes") == 0,
           f"{mode}: Constructor can reset its counter by exporting")
     print(f"PASS F24 Constructor backup tracking ({mode})")
+
+
+# ---- F48 Export file names ----------------------------------------------------
+
+def fix_clock(page):
+    """Stop the page clock at 03:04 on 2 January 2026, local time; return the expected whole-map name."""
+    page.clock.set_fixed_time(page.evaluate("new Date(2026, 0, 2, 3, 4, 30).getTime()") / 1000)  # Playwright takes seconds
+    return "orbitlinks-20260102-0304.json"
+
+
+def f48_export_filenames(ctx):
+    page, mode = ctx.page, ctx.mode
+    fresh(ctx)
+    expected = fix_clock(page)
+    page.reload(wait_until="load")
+    page.locator(".home-hub").first.wait_for()
+    whole = page.evaluate("OrbitTest.captureDownload(() => OrbitTest.actions.exportMap())")
+    open_editor(page)
+    if not mode.startswith("remote"):
+        with page.expect_download() as download:
+            page.get_by_role("button", name="Whole map (JSON)", exact=True).click()
+        check(download.value.suggested_filename == expected,
+              f"{mode}: Whole map (JSON) saves {expected} ({download.value.suggested_filename})")
+        check(json.loads(Path(download.value.path()).read_text()) == whole and
+              [sun["name"] for sun in whole["groups"]] == ["Alpha", "Beta"],
+              f"{mode}: the timestamped file holds the whole active workspace")
+    record_download_names(page)
+    name = last_download_name(page.get_by_role("button", name="Whole map (JSON)", exact=True))
+    check(name == expected, f"{mode}: Whole map (JSON) names the file {expected} ({name})")
+    tree(page, "editor-tree-sun", "Alpha").click()
+    name = last_download_name(page.get_by_role("button", name="Export Status", exact=True))
+    check(name == "orbit-planet-status.json", f"{mode}: a planet export keeps its name ({name})")
+    close_menu(page)
+    page.evaluate("""() => OrbitTest.saveMap(OrbitTest.groups(), { label: 'test', routines: [{ name: 'Morning',
+      links: [{ key: OrbitTest.helpers.destinationKey(OrbitTest.groups()[1].links[1]), name: 'Wiki' }] }] })""")
+    open_editor(page)
+    record_download_names(page)
+    page.get_by_role("button", name="Routines", exact=True).click()
+    name = last_download_name(page.locator(".routine-row").first.locator("button").nth(1))
+    check(name == "orbit-pack-morning.json", f"{mode}: a link pack keeps its name ({name})")
+    close_menu(page)
+    # Back up now exports through the same function, so it gets the same name.
+    set_backup(page, {"changes": 20, "since": page.evaluate("Date.now()")})
+    record_download_names(page)
+    name = last_download_name(page.locator("#backup-reminder .routine-offer-open"))
+    state = json.loads(page.evaluate("localStorage.getItem('orbit:backup:v1')"))["main"]
+    check(name == expected and page.locator("#backup-reminder").count() == 0 and state["changes"] == 0,
+          f"{mode}: Back up now names the file {expected} and resets the reminder ({name})")
+    print(f"PASS F48 export file names ({mode})")
 
 
 # ---- F25 Team map updates -------------------------------------------------------
@@ -3869,7 +3931,7 @@ CHECKS = (f01_recent_favorites, f02_open_all, f03_search, f04_palette, f06_bulk_
           f26_oversized_preset, f27_reset_workspace, f28_offers_per_workspace, f29_sun_picker, f30_group_planets, f30_workspace_pins,
           f31_edit_links_layout, f32_button_tips, f33_edit_from_map, f34_remove_map_items, f34_moon_undo_identity,
           f35_item_editor_toolbar, f36_sun_row_actions, f37_child_row_actions,
-          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal, f47_ssh_links)
+          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal, f47_ssh_links, f48_export_filenames)
 
 
 def run_checks(make_ctx, only):
