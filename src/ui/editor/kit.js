@@ -26,6 +26,31 @@ export let editorTree = null;
 /** @param {HTMLElement | null} tree */
 export function setEditorTree(tree) { editorTree = tree; }
 
+/**
+ * The sun, planet, or moon open in the editor, as its tree row's data-path
+ * ("2", "2:0", "2:0:1"), or null on other screens and for unsaved items.
+ * @type {string | null}
+ */
+let activeTreePath = null;
+
+/**
+ * Scroll the editor tree, and nothing else, just far enough to show the open
+ * item's row. Immediate rather than smooth, so reduced motion and Animations
+ * Off need nothing extra; focus is left alone.
+ */
+export function revealEditorTreeRow() {
+  const tree = editorTree;
+  if (!tree || activeTreePath === null) return;
+  const row = /** @type {HTMLElement | null} */ (tree.querySelector(`[data-path="${activeTreePath}"]`));
+  // Layout offsets, not screen rectangles: the menu may still be scaling in.
+  // The tree is position: relative, so offsetTop is measured within it.
+  if (!row || row.offsetParent !== tree) return;
+  const top = row.offsetTop;
+  const bottom = top + row.offsetHeight;
+  if (top < tree.scrollTop) tree.scrollTop = top;
+  else if (bottom > tree.scrollTop + tree.clientHeight) tree.scrollTop = Math.min(top, bottom - tree.clientHeight);
+}
+
 /** The last link check's results in this page session, by destination key. */
 export const linkCheckResults = new Map();
 
@@ -203,6 +228,10 @@ export function editorHeader(title, back, path) {
   header.append(element('h3', '', title), backButton);
   menuContent.append(header);
   refreshEditorUndo();
+  activeTreePath = path?.every(Number.isInteger) ? path.join(':') : null;
+  // After the caller fills the pane, which can change the tree's width and row
+  // wrapping, and before the browser paints.
+  queueMicrotask(revealEditorTreeRow);
   return header;
 }
 

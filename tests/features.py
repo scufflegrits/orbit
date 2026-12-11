@@ -1621,6 +1621,100 @@ def f48_export_filenames(ctx):
     print(f"PASS F48 export file names ({mode})")
 
 
+# ---- F49 Editor tree follows the open item --------------------------------------
+
+TREE_ROW_VISIBLE = """path => {
+  const tree = document.querySelector('.editor-tree');
+  const row = tree && tree.querySelector(`[data-path="${path}"]`);
+  if (!row) return false;
+  const top = tree.getBoundingClientRect().top + tree.clientTop, box = row.getBoundingClientRect();
+  return box.top >= top - 0.5 && box.bottom <= top + tree.clientHeight + 0.5;
+}"""
+
+
+def f49_editor_tree_scroll(ctx):
+    page, mode = ctx.page, ctx.mode
+    fresh(ctx)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    # The team sun Ops is first (index 0), so Gamma is 3, Delta 4, and Zeta 6.
+    # Three tall suns whose planets and moons all share names, then Zeta at the bottom of the tree.
+    data = ctx.data
+    for name in ("Gamma", "Delta", "Epsilon"):
+        data["groups"].append({"id": name.lower(), "name": name, "color": "#79d9f8", "links": [
+            {"name": "Docs", "url": f"https://{name.lower()}{i}.example.test/", "moons": [
+                {"name": "Guide", "url": f"https://{name.lower()}{i}.example.test/guide"},
+                {"name": "Notes", "url": f"https://{name.lower()}{i}.example.test/notes"}]} for i in range(8)]})
+    data["groups"].append({"id": "zeta", "name": "Zeta", "color": "#c49bff", "links": [
+        {"name": "Docs", "url": "https://zeta.example.test/", "moons": []}]})
+    page.evaluate("(map) => localStorage.setItem('orbit:map:v1', JSON.stringify(map))", data)
+    page.reload(wait_until="load")
+    visible = lambda path: page.evaluate(TREE_ROW_VISIBLE, path)
+    tree_top = lambda: page.evaluate("document.querySelector('.editor-tree').scrollTop")
+    title = page.locator(".editor-header h3")
+
+    # The Galaxy pencil on the last sun scrolls the tree down to it.
+    zeta = page.locator(".home-hub").filter(has_text="Zeta")
+    zeta.hover()
+    page.locator(".map-edit-button").click()
+    title.get_by_text("Edit Zeta", exact=True).wait_for()
+    check(page.evaluate("document.querySelector('.editor-tree').scrollHeight > document.querySelector('.editor-tree').clientHeight")
+          and tree_top() > 0 and visible("6"), f"{mode}: the Galaxy pencil scrolls the tree to Zeta")
+    check(page.evaluate("getComputedStyle(document.querySelector('.editor-tree')).scrollBehavior") == "auto",
+          f"{mode}: the tree scrolls immediately")
+
+    # A planet and a moon opened from the pane: only the tree scrolls, to the row
+    # for that path, not the first row with the same name; focus stays put.
+    tree(page, "editor-tree-sun", "Delta").click()
+    title.get_by_text("Edit Delta", exact=True).wait_for()
+    isolation = """() => {
+      const tree = document.querySelector('.editor-tree');
+      return { focus: document.activeElement === tree.querySelector('button'),
+               pane: document.querySelector('.editor-pane').scrollTop, page: scrollX + ':' + scrollY };
+    }"""
+    page.evaluate("() => { const tree = document.querySelector('.editor-tree'); tree.scrollTop = 0; tree.querySelector('button').focus(); }")
+    before = page.evaluate(isolation)
+    page.locator(".editor-pane .editor-list-row").nth(7).get_by_role("button", name="Edit", exact=True).evaluate("node => node.click()")
+    title.get_by_text("Edit Docs", exact=True).wait_for()
+    check(visible("4:7") and not visible("3:0") and tree_top() > 0, f"{mode}: opening Delta's eighth Docs shows its own row")
+    check(page.evaluate(isolation) == before, f"{mode}: focus, the pane, and the page do not move ({before})")
+    page.evaluate("document.querySelector('.editor-tree').scrollTop = 0")
+    page.locator(".editor-pane .editor-list-row").filter(has_text="Notes").get_by_role("button", name="Edit", exact=True).evaluate("node => node.click()")
+    title.get_by_text("Edit Notes", exact=True).wait_for()
+    check(visible("4:7:1") and not visible("3:0:1"), f"{mode}: the moon's own row is shown")
+
+    # A visible row does not jump, and the row stays in view when a save redraws the tree.
+    top = tree_top()
+    page.locator('.editor-tree [data-path="4:7:0"]').click()
+    title.get_by_text("Edit Guide", exact=True).wait_for()
+    check(tree_top() == top, f"{mode}: choosing a visible row does not scroll the tree ({top} -> {tree_top()})")
+    page.evaluate("document.querySelector('.editor-tree').scrollTop = 0")
+    page.get_by_label("Moon name", exact=True).fill("Guide 2")
+    page.get_by_role("button", name="Save moon", exact=True).click()
+    page.locator('.editor-tree [data-path="4:7:0"]').filter(has_text="Guide 2").wait_for()
+    check(visible("4:7:0"), f"{mode}: the row stays in view after the tree is redrawn")
+
+    # A new, unsaved planet has no row: nothing scrolls and nothing fails.
+    tree(page, "editor-tree-sun", "Zeta").click()
+    top = tree_top()
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    title.get_by_text("Add planet", exact=True).wait_for()
+    check(tree_top() == top and not errors, f"{mode}: a new item leaves the tree alone ({errors})")
+
+    # With reduced motion the row is in view as soon as the editor opens.
+    close_menu(page)
+    page.emulate_media(reduced_motion="reduce")
+    zeta.hover()
+    page.locator(".map-edit-button").click()
+    title.get_by_text("Edit Zeta", exact=True).wait_for()
+    check(visible("6") and page.evaluate("getComputedStyle(document.querySelector('.editor-tree')).scrollBehavior") == "auto",
+          f"{mode}: reduced motion shows the row immediately")
+    page.emulate_media(reduced_motion=None)
+    check(not errors, f"{mode}: no page errors ({errors})")
+    close_menu(page)
+    print(f"PASS F49 editor tree follows the open item ({mode})")
+
+
 # ---- F25 Team map updates -------------------------------------------------------
 
 def f25_team_updates(ctx):
@@ -3931,7 +4025,7 @@ CHECKS = (f01_recent_favorites, f02_open_all, f03_search, f04_palette, f06_bulk_
           f26_oversized_preset, f27_reset_workspace, f28_offers_per_workspace, f29_sun_picker, f30_group_planets, f30_workspace_pins,
           f31_edit_links_layout, f32_button_tips, f33_edit_from_map, f34_remove_map_items, f34_moon_undo_identity,
           f35_item_editor_toolbar, f36_sun_row_actions, f37_child_row_actions,
-          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal, f47_ssh_links, f48_export_filenames)
+          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal, f47_ssh_links, f48_export_filenames, f49_editor_tree_scroll)
 
 
 def run_checks(make_ctx, only):

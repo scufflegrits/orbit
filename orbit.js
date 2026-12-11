@@ -1843,6 +1843,18 @@ prompt for credentials:i:1\r
   function setEditorTree(tree) {
     editorTree = tree;
   }
+  var activeTreePath = null;
+  function revealEditorTreeRow() {
+    let tree = editorTree;
+    if (!tree || activeTreePath === null) return;
+    let row = (
+      /** @type {HTMLElement | null} */
+      tree.querySelector(`[data-path="${activeTreePath}"]`)
+    );
+    if (!row || row.offsetParent !== tree) return;
+    let top = row.offsetTop, bottom = top + row.offsetHeight;
+    top < tree.scrollTop ? tree.scrollTop = top : bottom > tree.scrollTop + tree.clientHeight && (tree.scrollTop = Math.min(top, bottom - tree.clientHeight));
+  }
   var linkCheckResults = /* @__PURE__ */ new Map();
   function editorButton(label, action, className = "editor-button") {
     let button = element("button", className, label);
@@ -1910,7 +1922,7 @@ prompt for credentials:i:1\r
     let direct = directEditorPath !== null && path?.join(":") === directEditorPath;
     direct || (directEditorPath = null), menuContent.replaceChildren();
     let header = element("div", "editor-header"), backButton = editorButton("Back", direct ? () => modes.send("closeOverlay") : back, "editor-back");
-    return backButton.prepend(editorIcon("arrow-left")), header.append(element("h3", "", title), backButton), menuContent.append(header), refreshEditorUndo(), header;
+    return backButton.prepend(editorIcon("arrow-left")), header.append(element("h3", "", title), backButton), menuContent.append(header), refreshEditorUndo(), activeTreePath = path?.every(Number.isInteger) ? path.join(":") : null, queueMicrotask(revealEditorTreeRow), header;
   }
   function refreshEditorUndo(after) {
     menuContent.querySelector(".editor-undo")?.remove();
@@ -2096,22 +2108,22 @@ prompt for credentials:i:1\r
         () => nav.showSunEditor(sunIndex),
         "editor-tree-item editor-tree-sun"
       );
-      tree.append(sunButton), sun.links.forEach((planet, planetIndex) => {
+      sunButton.dataset.path = String(sunIndex), tree.append(sunButton), sun.links.forEach((planet, planetIndex) => {
         let planetButton = editorButton(
           `${planet.name} · ${counted(planet.moons.length, "moon")}`,
           () => nav.showPlanetEditor(sunIndex, planetIndex),
           "editor-tree-item editor-tree-planet"
         );
-        decorateTreeItem(planetButton, planet), tree.append(planetButton), planet.moons.forEach((moon, moonIndex) => {
+        planetButton.dataset.path = `${sunIndex}:${planetIndex}`, decorateTreeItem(planetButton, planet), tree.append(planetButton), planet.moons.forEach((moon, moonIndex) => {
           let moonButton = editorButton(
             moon.name,
             () => nav.showMoonEditor(sunIndex, planetIndex, moonIndex),
             "editor-tree-item editor-tree-moon"
           );
-          decorateTreeItem(moonButton, moon), tree.append(moonButton);
+          moonButton.dataset.path = `${sunIndex}:${planetIndex}:${moonIndex}`, decorateTreeItem(moonButton, moon), tree.append(moonButton);
         });
       });
-    }));
+    }), revealEditorTreeRow());
   }
   function decorateTreeItem(button, item) {
     let group = isGroup(item);

@@ -96,6 +96,7 @@ html:has(.menu-sheet.editor-page-mode) { overflow: hidden; }
 .editor-page-mode .menu-content { flex: 1; min-height: 0; padding-top: 0; }
 .editor-page-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 20px; height: 100%; }
 .editor-tree, .editor-pane { min-height: 0; overflow-y: auto; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--page-bg); }
+.editor-tree { position: relative; }
 .editor-tree-item { display: block; width: 100%; margin: 0 0 5px; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted-strong); text-align: left; font: 600 calc(12px * var(--font-scale)) var(--font-display); cursor: pointer; overflow-wrap: anywhere; }
 .editor-tree-item:hover, .editor-tree-item:focus-visible { border-color: var(--theme-accent); color: var(--text); background: var(--hover-base); }
 .editor-tree-sun { color: var(--text); font-size: calc(14px * var(--font-scale)); }

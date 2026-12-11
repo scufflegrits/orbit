@@ -7,6 +7,7 @@ What changed in each version of Orbit, newest first. Your version is shown in Se
 ### Changed
 
 - **Whole-map exports are named by date and time.** **Whole map (JSON)** and **Back up now** save `orbitlinks-YYYYMMDD-HHMM.json` in your local time (for example `orbitlinks-20260102-0304.json`) instead of `orbit-links.json`, so backups no longer overwrite each other. Sun, planet, moon and link-pack exports keep their names.
+- **The Edit links tree follows the item you are editing.** Opening a sun, planet or moon, from the tree, the editor, or a Galaxy pencil, scrolls the tree just enough to show its row, even when names repeat. Only the tree moves; focus and the editor stay where they were.
 
 ## 4.0.1 — 2026-12-06
 

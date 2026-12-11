@@ -1,5 +1,5 @@
 // The full-page editor (2.2.1 editor-page.js): opening and leaving it, the
-// Galaxy tree beside the forms, moving a planet or moon to another parent,
+// Galaxy tree beside the forms (scrolled to the open item), moving a planet or moon to another parent,
 // and importing many .rdp files at once. Moved in rewrite phase 6b.
 import { isGroup } from '../../core/destination.js';
 import * as mapOps from '../../core/map-ops.js';
@@ -10,7 +10,7 @@ import { icon } from '../icons.js';
 import { hooks } from '../hooks.js';
 import { modes } from '../page-modes.js';
 import { applyEditorChange, copyGroups, editorActions, editorButton, editorError, editorHeader, editorTree, guardEditorImport, linkCheckResults,
-  movePositionField, moveTargetField, rememberEditorOrigin, setEditorTree } from './kit.js';
+  movePositionField, moveTargetField, rememberEditorOrigin, revealEditorTreeRow, setEditorTree } from './kit.js';
 import { nav } from './nav.js';
 import { groups, menuContent, menuOverlay, menuRoot, setMenuContent } from '../page.js';
 
@@ -63,20 +63,25 @@ export function renderEditorTree() {
   groups.forEach((sun, sunIndex) => {
     const sunButton = editorButton(`${sun.icon ? `${sun.icon} ` : ''}${sun.name} · ${counted(sun.links.length, 'planet')}${sun.team ? ' · team' : ''}`,
       () => nav.showSunEditor(sunIndex), 'editor-tree-item editor-tree-sun');
+    sunButton.dataset.path = String(sunIndex);
     tree.append(sunButton);
     sun.links.forEach((/** @type {any} */ planet, /** @type {any} */ planetIndex) => {
       const planetButton = editorButton(`${planet.name} · ${counted(planet.moons.length, 'moon')}`,
         () => nav.showPlanetEditor(sunIndex, planetIndex), 'editor-tree-item editor-tree-planet');
+      planetButton.dataset.path = `${sunIndex}:${planetIndex}`;
       decorateTreeItem(planetButton, planet);
       tree.append(planetButton);
       planet.moons.forEach((/** @type {any} */ moon, /** @type {any} */ moonIndex) => {
         const moonButton = editorButton(moon.name,
           () => nav.showMoonEditor(sunIndex, planetIndex, moonIndex), 'editor-tree-item editor-tree-moon');
+        moonButton.dataset.path = `${sunIndex}:${planetIndex}:${moonIndex}`;
         decorateTreeItem(moonButton, moon);
         tree.append(moonButton);
       });
     });
   });
+  // An edit, move, or undo redraws the tree after the editor opened.
+  revealEditorTreeRow();
 }
 
 /**
