@@ -2,7 +2,7 @@
 
 A local link map organized as a Galaxy of suns and planets. Each sun is a group of destinations, its planets are links, and a planet's moons are related links. Hover over a sun to preview its planets, click it to open its System, and click a planet to open it. Quick find, a command palette (`Ctrl+K`), favorites, routines, workspaces, Windows Remote Desktop links, and confirmed SSH links for Windows Terminal are built in.
 
-Orbit includes **Main** and the default **Dev Toolbox** workspace. Main has nine suns, 45 planets, and 106 destinations; Dev Toolbox has five suns and 31 destinations. Dev Toolbox collects Git, web, documentation, data, and diagramming tools.
+Orbit includes **Main** and the default **Dev Toolbox** workspace. Main has nine suns, 45 planets, and 106 destinations; Dev Toolbox has six suns and 44 destinations. Dev Toolbox collects Git, web, documentation, data, diagramming, and AI tools.
 
 **How to use Orbit is in the Help guide, `help.html`.** Open it from your copy of Orbit: the **?** beside each part of Settings, the Help tab, or **Help** in the command palette. This README covers running Orbit, its data files, and setup. (On GitHub, `help.html` shows as source; open it from a downloaded copy.)
 

@@ -176,6 +176,75 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ai",
+      "name": "AI",
+      "description": "AI assistants, coding agents, research, and model tools",
+      "color": "#c778e8",
+      "links": [
+        {
+          "name": "ChatGPT",
+          "url": "https://chatgpt.com/",
+          "note": "Use Chat for quick conversations and Work for longer tasks; switch modes in ChatGPT."
+        },
+        {
+          "name": "Codex",
+          "url": "https://chatgpt.com/codex/",
+          "moons": [
+            {
+              "name": "Codex documentation",
+              "url": "https://developers.openai.com/learn/codex"
+            },
+            {
+              "name": "Get started with Codex",
+              "url": "https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan"
+            }
+          ]
+        },
+        {
+          "name": "Claude",
+          "url": "https://claude.ai/new",
+          "moons": [
+            {
+              "name": "Projects",
+              "url": "https://claude.ai/projects"
+            },
+            {
+              "name": "Claude Code",
+              "url": "https://claude.ai/code"
+            }
+          ]
+        },
+        {
+          "name": "Gemini",
+          "url": "https://gemini.google.com/",
+          "moons": [
+            {
+              "name": "Gemini Notebook",
+              "url": "https://notebook.google.com/"
+            },
+            {
+              "name": "Google AI Studio",
+              "url": "https://aistudio.google.com/"
+            }
+          ]
+        },
+        {
+          "name": "Grok",
+          "url": "https://grok.com/",
+          "moons": [
+            {
+              "name": "Imagine",
+              "url": "https://grok.com/imagine"
+            },
+            {
+              "name": "Grok Build",
+              "url": "https://grok.com/product/build"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
