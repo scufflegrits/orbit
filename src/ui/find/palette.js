@@ -5,7 +5,7 @@
 import { findMatches } from '../../core/search.js';
 import { clearRecent } from '../../state/prefs.js';
 import { counted, element, tagChips } from '../dom.js';
-import { showQuickAdd, typedAddress } from '../editor/quick-add.js';
+import { showAddLink, typedAddress } from '../editor/add-link.js';
 import { openEditorAt, openEditorPage } from '../editor/page.js';
 import { showRoutineEditor, showRoutines } from '../editor/tools/routines.js';
 import { openMenu, openSettings } from '../menu/menu.js';
@@ -52,7 +52,7 @@ function paletteCommands() {
     ...routines.map((routine, index) => ({ label: `Run routine: ${routine.name}`,
       run: () => modes.inEditMode() ? (openMenu(), openEditorPage(), showRoutineEditor(index)) : runRoutine(routine) })),
     { label: 'Edit routines', run: () => { openMenu(); openEditorPage(); showRoutines(); } },
-    { label: 'Add a link', run: () => showQuickAdd('') },
+    { label: 'Add a link', run: () => showAddLink() },
     ...workspaces.loadWorkspaces().filter(item => item.id !== activeWorkspace()).map(item => {
       const duplicate = workspaces.loadWorkspaces().some(other => other.id !== item.id && other.name.toLocaleLowerCase() === item.name.toLocaleLowerCase());
       const suffix = workspaces.defaultWorkspace(item.id) && duplicate ? ' (default)' : '';
@@ -89,7 +89,7 @@ function paletteEntries(query) {
   /** @type {PaletteEntry[]} */
   const entries = commands.map(command => ({ kind: 'Command', label: command.label, run: command.run }));
   const address = typedAddress(query);
-  if (address) entries.unshift({ kind: 'Command', label: `Add ${address}`, run: () => showQuickAdd(address) });
+  if (address) entries.unshift({ kind: 'Command', label: `Add ${address}`, run: () => showAddLink({ address }) });
   for (const match of /** @type {any[]} */ (matches)) {
     entries.push({ kind: match.kind, label: match.name, detail: match.why || match.path, match, run: () => runMatch(match) });
     // A planet with moons can also be opened together with them.

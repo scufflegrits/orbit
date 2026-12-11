@@ -154,6 +154,15 @@ export function plainCopy(item) {
   return copy;
 }
 
+/**
+ * A new browser-local planet identity: 32 lowercase hex digits, the form
+ * validateMap keeps. Given to a planet when something must find it again
+ * after its index changes (removal undo, the add form's last destination).
+ */
+export function newPlanetId() {
+  return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 /** @param {Planet} planet */
 function withoutPlanetId({ planetId: _, ...planet }) {
   return planet;

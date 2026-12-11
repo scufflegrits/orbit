@@ -8,5 +8,6 @@ export const nav = {
   /** @type {(sunIndex: number, planetIndex: number | null) => void} */ showPlanetEditor: () => {},
   /** @type {(sunIndex: number, planetIndex: number, moonIndex: number | null) => void} */ showMoonEditor: () => {},
   /** @type {(data: any, options?: any) => void} */ showImportReview: () => {},
+  /** @type {(options?: {sun?: number, planet?: number | null, address?: string, back?: () => void}) => void} */ showAddLink: () => {},
   /** @type {() => void} */ renderEditorTree: () => {},
 };

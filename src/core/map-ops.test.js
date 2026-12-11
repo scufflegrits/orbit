@@ -8,9 +8,9 @@ import { oracle } from '../../tests/oracle/oracle.mjs';
 import { combinedMap, runs, validMap } from '../../tests/unit/arbitraries.mjs';
 import { destinationKey } from './destination.js';
 import {
-  changeItemLevel, copyTeamItem, duplicateGroups, exportTeamItem, itemExport, mapItemAt, mergeMaps, sunAdditions, mergeRoutines, moveMapItem, packLink, personalGroups, plainCopy, samePath,
+  changeItemLevel, copyTeamItem, duplicateGroups, exportTeamItem, itemExport, mapItemAt, mergeMaps, sunAdditions, mergeRoutines, moveMapItem, newPlanetId, packLink, personalGroups, plainCopy, samePath,
 } from './map-ops.js';
-import { validItemExport, validRdpPresets } from './schema.js';
+import { validItemExport, validRdpPresets, validateMap } from './schema.js';
 
 const old = oracle();
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -459,4 +459,13 @@ test('imported RDP preset references follow merged ids rather than colliding loc
   assert.equal(rebindImportedPresets(groups, incoming, local)[0].links[0].rdpPreset, undefined);
   assert.equal(rebindImportedPresets(groups, incoming, [{ ...incoming[0], id: 'existing' }])[0].links[0].rdpPreset, 'existing');
   assert.equal(JSON.stringify(groups), before);
+});
+
+test('newPlanetId makes distinct ids that validateMap keeps', () => {
+  const ids = new Set(Array.from({ length: 50 }, newPlanetId));
+  assert.equal(ids.size, 50);
+  for (const id of ids) assert.match(id, /^[a-f0-9]{32}$/);
+  const [id] = ids;
+  const map = validateMap({ groups: [{ name: 'Sun', links: [{ name: 'P', url: 'https://p.example', moons: [], planetId: id }] }] }, { keepPlanetIds: true });
+  assert.equal(map.groups[0].links[0].planetId, id);
 });

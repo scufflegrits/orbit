@@ -6,7 +6,7 @@ import { findMatches } from '../../core/search.js';
 import { counted, descriptionNode, element, safeColor, tagChips } from '../dom.js';
 import { icon } from '../icons.js';
 import { findRow } from '../find/results.js';
-import { quickAddResult, typedAddress } from '../editor/quick-add.js';
+import { quickAddResult, typedAddress } from '../editor/add-link.js';
 import { openEditorPage } from '../editor/page.js';
 import { showRoutineEditor } from '../editor/tools/routines.js';
 import { openMenu } from '../menu/menu.js';

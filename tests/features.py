@@ -1221,13 +1221,13 @@ def f21_quick_add(ctx):
     card = page.locator(".find-add")
     check(card.is_visible() and "https://news.example.test/today" in card.inner_text(), f"{mode}: an address offers Add this link")
     card.click()
-    check(page.get_by_label("Address", exact=True).input_value() == "https://news.example.test/today" and
-          page.get_by_label("Name", exact=True).input_value() == "News", f"{mode}: the form is prefilled")
-    options = page.get_by_label("Add to", exact=True).locator("option").all_inner_texts()
-    check("Beta (as a planet)" in options and "Alpha → Docs Portal (as a moon)" in options and
-          not any(option.startswith("Ops") for option in options), f"{mode}: personal suns and planets are offered ({options})")
-    page.get_by_label("Add to", exact=True).select_option(label="Beta (as a planet)")
-    page.get_by_role("button", name="Add link").click()
+    check(page.get_by_label("Destination URL").input_value() == "https://news.example.test/today" and
+          page.get_by_label("Planet name", exact=True).input_value() == "News", f"{mode}: the form is prefilled")
+    suns = page.get_by_label("Sun", exact=True).locator("option").all_inner_texts()
+    check(suns == ["Alpha", "Beta"], f"{mode}: personal suns are offered, not team suns ({suns})")
+    page.get_by_label("Sun", exact=True).select_option(label="Beta")
+    expect(page.get_by_label("Sun", exact=True)).to_have_value("beta")
+    page.get_by_role("button", name="Add planet", exact=True).click()
     check(stored(page)[1]["links"][-1] == {"name": "News", "url": "https://news.example.test/today", "moons": []},
           f"{mode}: a planet is added")
     check("Edit News" in page.locator(".editor-pane").inner_text(), f"{mode}: the new planet opens in the editor")
@@ -1238,17 +1238,20 @@ def f21_quick_add(ctx):
     check(page.locator(".palette-option strong").first.inner_text() == "Add https://www.weather.example.test",
           f"{mode}: the palette offers to add an address")
     page.keyboard.press("Enter")
-    page.get_by_label("Add to", exact=True).select_option(label="Alpha → Docs Portal (as a moon)")
-    page.get_by_label("Name", exact=True).fill("Weather")
-    page.get_by_role("button", name="Add link").click()
-    check(stored(page)[0]["links"][0]["moons"][-1] == {"name": "Weather", "url": "https://www.weather.example.test"},
-          f"{mode}: a moon is added")
+    # The last destination (Beta) is preset; choose Alpha → Docs Portal instead.
+    page.get_by_label("Sun", exact=True).select_option(label="Alpha")
+    expect(page.get_by_label("Sun", exact=True)).to_have_value("alpha")
+    page.get_by_label("Planet", exact=True).select_option(label="Docs Portal")
+    page.get_by_label("Moon name", exact=True).fill("Weather")
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    moon = stored(page)[0]["links"][0]["moons"][-1]
+    check(moon == {"name": "Weather", "url": "https://www.weather.example.test"}, f"{mode}: a moon is added ({moon})")
     close_menu(page)
     page.keyboard.press("Control+k")
     page.keyboard.type("add a link")
     page.keyboard.press("Enter")
-    check(page.get_by_label("Address", exact=True).input_value() == "" and
-          page.evaluate("document.activeElement.getAttribute('aria-label')") == "Address", f"{mode}: Add a link starts empty")
+    check(page.get_by_label("Destination URL").input_value() == "", f"{mode}: Add a link starts empty")
+    expect(page.get_by_label("Destination URL")).to_be_focused()
     close_menu(page)
     print(f"PASS F21 quick add ({mode})")
 
@@ -1713,6 +1716,147 @@ def f49_editor_tree_scroll(ctx):
     check(not errors, f"{mode}: no page errors ({errors})")
     close_menu(page)
     print(f"PASS F49 editor tree follows the open item ({mode})")
+
+
+# ---- F50 Add a link anywhere ---------------------------------------------------
+
+def f50_add_anywhere(ctx):
+    page, mode = ctx.page, ctx.mode
+    fresh(ctx)
+    sun, planet = page.get_by_label("Sun", exact=True), page.get_by_label("Planet", exact=True)
+    title, status = page.locator(".editor-header h3"), page.locator(".editor-add-status")
+
+    def choose(select, label, value):
+        select.select_option(label=label)
+        expect(select).to_have_value(value)
+
+    def add_link_from_palette():
+        close_menu(page)
+        page.keyboard.press("Control+k")
+        page.keyboard.type("add a link")
+        page.keyboard.press("Enter")
+        sun.wait_for()
+
+    def rdp_file(name, host):
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role("button", name="Import .rdp file", exact=True).click()
+        chooser.value.set_files({"name": name, "mimeType": "application/x-rdp", "buffer": f"full address:s:{host}\n".encode()})
+        expect(page.get_by_label("Computer name or IP address")).to_have_value(host)
+
+    # Add planet in Alpha starts there; Back returns to Alpha.
+    open_editor(page)
+    tree(page, "editor-tree-sun", "Alpha").click()
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    check(title.inner_text() == "Add planet" and sun.input_value() == "alpha" and planet.input_value() == ""
+          and status.inner_text() == "Adds a planet to Alpha." and page.get_by_label("Kind", exact=True).count() == 1,
+          f"{mode}: Add planet starts in its sun ({status.inner_text()})")
+    expect(page.get_by_label("Destination URL")).to_be_focused()
+    page.locator(".editor-back").click()
+    title.get_by_text("Edit Alpha", exact=True).wait_for()
+
+    # An imported .rdp file names an unnamed planet; values survive switching to a moon and back.
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    page.get_by_label("Kind", exact=True).select_option("rdp")
+    rdp_file("lab-two.rdp", "lab-two")
+    check(page.get_by_label("Planet name", exact=True).input_value() == "lab-two", f"{mode}: an .rdp file names a new link")
+    page.get_by_label("Note", exact=True).fill("Jump host")
+    page.get_by_label("Tags", exact=True).fill("lab")
+    choose(sun, "Beta", "beta")
+    choose(planet, "Docs Mirror", "0")
+    check(title.inner_text() == "Add moon" and page.get_by_role("button", name="Add moon", exact=True).count() == 1
+          and page.get_by_label("Destination type", exact=True).input_value() == "rdp"
+          and page.get_by_label("Kind", exact=True).count() == 0
+          and page.get_by_label("Moon name", exact=True).input_value() == "lab-two"
+          and status.inner_text() == "Adds a moon to Beta \u2192 Docs Mirror.", f"{mode}: choosing a planet makes it a moon and keeps the values")
+    choose(sun, "Alpha", "alpha")
+    check(planet.input_value() == "" and title.inner_text() == "Add planet", f"{mode}: another sun resets Planet")
+    choose(sun, "Beta", "beta")
+    page.get_by_label("Planet name", exact=True).fill("Lab Two")
+    rdp_file("other.rdp", "other-box")
+    check(page.get_by_label("Planet name", exact=True).input_value() == "Lab Two", f"{mode}: an .rdp file keeps a typed name")
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    title.get_by_text("Edit Lab Two", exact=True).wait_for()
+    added = stored(page)[1]["links"][-1]
+    check(added["name"] == "Lab Two" and added["type"] == "rdp" and added["host"] == "other-box" and added["note"] == "Jump host"
+          and added["tags"] == ["lab"] and added["moons"] == [], f"{mode}: the planet is added to Beta ({added})")
+
+    # A group can't be a moon: choosing a planet puts Kind back to Website.
+    tree(page, "editor-tree-sun", "Alpha").click()
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    page.get_by_label("Kind", exact=True).select_option("group")
+    choose(planet, "Status", "1")
+    check(page.get_by_label("Destination type", exact=True).input_value() == "web" and "Moons can't be groups" in status.inner_text()
+          and page.get_by_label("Destination type", exact=True).locator("option[value='group']").count() == 0,
+          f"{mode}: a moon can't be a group ({status.inner_text()})")
+    # The name follows the address until typed; a www address gets https and names itself.
+    page.get_by_label("Destination URL").fill("www.status-two.example.test")
+    check(page.get_by_label("Moon name", exact=True).input_value() == "Status-two", f"{mode}: the address suggests a name")
+    page.get_by_label("Moon name", exact=True).fill("")
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    title.get_by_text("Edit Status-two", exact=True).wait_for()
+    check(stored(page)[0]["links"][1]["moons"][-1] == {"name": "Status-two", "url": "https://www.status-two.example.test"},
+          f"{mode}: a blank website name uses the suggestion, and www gets https")
+
+    # Add moon starts under its planet; an SSH moon can go elsewhere; Back returns to the planet.
+    tree(page, "editor-tree-planet", "Docs Portal").click()
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    check(sun.input_value() == "alpha" and planet.input_value() == "0" and title.inner_text() == "Add moon",
+          f"{mode}: Add moon starts under its planet")
+    page.locator(".editor-back").click()
+    title.get_by_text("Edit Docs Portal", exact=True).wait_for()
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    choose(sun, "Beta", "beta")
+    choose(planet, "Docs Mirror", "0")
+    page.get_by_label("Moon name", exact=True).fill("Lab Shell")
+    page.get_by_label("Destination type", exact=True).select_option("ssh")
+    check(not page.get_by_role("button", name="Paste from clipboard").is_visible(), f"{mode}: Paste is for websites only")
+    page.get_by_label("SSH host", exact=True).fill("new-lab")
+    page.get_by_role("button", name="Add moon", exact=True).click()
+    title.get_by_text("Edit Lab Shell", exact=True).wait_for()
+    shell = stored(page)[1]["links"][0]["moons"][-1]
+    check(shell["name"] == "Lab Shell" and shell["type"] == "ssh" and shell["host"] == "new-lab",
+          f"{mode}: the SSH moon is added to Docs Mirror ({shell})")
+
+    # The last destination is preset when there is no context, and Back goes to the sun list.
+    add_link_from_palette()
+    check(sun.input_value() == "beta" and planet.input_value() == "0" and title.inner_text() == "Add moon",
+          f"{mode}: Add a link starts at the last destination")
+    page.locator(".editor-back").click()
+    title.get_by_text("Edit links", exact=True).wait_for()
+    tree(page, "editor-tree-sun", "Alpha").click()
+    page.get_by_role("button", name="Add planet", exact=True).click()
+    check(sun.input_value() == "alpha" and planet.input_value() == "", f"{mode}: a sun's Add planet ignores the last destination")
+    tree(page, "editor-tree-planet", "Docs Mirror").click()
+    page.get_by_role("button", name="Remove planet", exact=True).click()
+    title.get_by_text("Edit Beta", exact=True).wait_for()
+    add_link_from_palette()
+    check(sun.input_value() == "beta" and planet.input_value() == "", f"{mode}: a removed planet falls back to its sun")
+    close_menu(page)
+    add_workspace(page, "Work", "A copy of this workspace")
+    add_link_from_palette()
+    check(sun.input_value() == "alpha", f"{mode}: another workspace has its own last destination")
+    close_menu(page)
+    page.locator("#workspace-switch").select_option(label="Main")
+    add_link_from_palette()
+    check(sun.input_value() == "beta", f"{mode}: switching back keeps Main's")
+    close_menu(page)
+    page.reload(wait_until="load")
+    page.locator(".home-hub").first.wait_for()
+    add_link_from_palette()
+    check(sun.input_value() == "alpha" and planet.input_value() == "", f"{mode}: a reload forgets it")
+
+    # With no personal suns there is nothing to choose; team suns are never offered.
+    close_menu(page)
+    add_workspace(page, "Home", "An empty map")
+    close_menu(page)
+    page.keyboard.press("Control+k")
+    page.keyboard.type("add a link")
+    page.keyboard.press("Enter")
+    page.get_by_text("Add a sun to your map first", exact=False).wait_for()
+    check(sun.count() == 0 and page.get_by_role("button", name="Add sun", exact=True).count() >= 1,
+          f"{mode}: an empty map asks for a sun first")
+    close_menu(page)
+    print(f"PASS F50 add a link anywhere ({mode})")
 
 
 # ---- F25 Team map updates -------------------------------------------------------
@@ -3848,6 +3992,8 @@ def f47_ssh_links(ctx):
     kind.select_option("ssh")
     page.get_by_role("button", name="Save planet").click()
     page.reload(wait_until="load")
+    # Server mode loads the map after the load event; wait until a view is drawn.
+    page.locator(".home-hub, .detail-heading, .galaxy-list").first.wait_for()
     check(page.evaluate("""() => {
         const planet = OrbitTest.groups().find(g => g.id === 'alpha').links[0];
         return planet.type === 'ssh' && planet.host === '192.0.2.40' && planet.port === 2200 &&
@@ -4025,7 +4171,7 @@ CHECKS = (f01_recent_favorites, f02_open_all, f03_search, f04_palette, f06_bulk_
           f26_oversized_preset, f27_reset_workspace, f28_offers_per_workspace, f29_sun_picker, f30_group_planets, f30_workspace_pins,
           f31_edit_links_layout, f32_button_tips, f33_edit_from_map, f34_remove_map_items, f34_moon_undo_identity,
           f35_item_editor_toolbar, f36_sun_row_actions, f37_child_row_actions,
-          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal, f47_ssh_links, f48_export_filenames, f49_editor_tree_scroll)
+          f38_lucide_icons, f39_level_change, f40_fonts, f41_backdrop, f43_settings_layout, f44_page_icon, f45_help_guide, f46_planet_reveal, f47_ssh_links, f48_export_filenames, f49_editor_tree_scroll, f50_add_anywhere)
 
 
 def run_checks(make_ctx, only):

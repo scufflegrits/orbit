@@ -7,6 +7,11 @@ import { editorButton, editorError, editorField } from './kit.js';
 import { menuContent, rdpPresets } from '../page.js';
 
 /**
+ * The kind and destination of a planet or moon, with its note, tags, and
+ * favorite. `read()` returns the fields to save. `setGroupAllowed` offers or
+ * withdraws Group (a planet can be one, a moon can't) and names the select
+ * Kind or Destination type to match; it returns true if Group was selected
+ * and the kind went back to Website. `url` is the website address field.
  * @param {any} form
  * @param {any} destination
  * @param {any} onRdpImported
@@ -14,17 +19,38 @@ import { menuContent, rdpPresets } from '../page.js';
  */
 export function destinationFields(form, destination, onRdpImported, allowGroup = false) {
   const type = element('label', 'editor-field');
-  const fieldName = allowGroup ? 'Kind' : 'Destination type';
-  type.append(element('span', '', fieldName));
+  const typeLabel = element('span', '');
+  type.append(typeLabel);
   const select = document.createElement('select');
-  select.setAttribute('aria-label', fieldName);
-  const kinds = [['web', 'Website'], ['rdp', 'Windows Remote Desktop'], ['ssh', 'SSH']];
-  if (allowGroup) kinds.push(['group', 'Group (no link)']);
-  for (const [value, label] of kinds) {
+  for (const [value, label] of [['web', 'Website'], ['rdp', 'Windows Remote Desktop'], ['ssh', 'SSH']]) {
     const option = element('option', '', label);
     option.value = value;
     select.append(option);
   }
+  /** @type {HTMLOptionElement | null} */
+  let groupOption = null;
+  /** @param {boolean} allowed */
+  const setGroupAllowed = allowed => {
+    const fieldName = allowed ? 'Kind' : 'Destination type';
+    typeLabel.textContent = fieldName;
+    select.setAttribute('aria-label', fieldName);
+    if (allowed && !groupOption) {
+      groupOption = /** @type {HTMLOptionElement} */ (element('option', '', 'Group (no link)'));
+      groupOption.value = 'group';
+      select.append(groupOption);
+    } else if (!allowed && groupOption) {
+      const wasGroup = select.value === 'group';
+      groupOption.remove();
+      groupOption = null;
+      if (wasGroup) {
+        select.value = 'web';
+        update();
+        return true;
+      }
+    }
+    return false;
+  };
+  setGroupAllowed(allowGroup);
   select.value = destination.type || 'web';
   type.append(select);
   const url = editorField('Destination URL', destination.url || '', 'url');
@@ -143,7 +169,7 @@ export function destinationFields(form, destination, onRdpImported, allowGroup =
   url.wrapper.append(element('small', 'editor-hint', 'Use {name} for a part that changes, such as https://jira.example.com/browse/{ticket}; Orbit asks for it when you open the link.'));
   form.append(type, url.wrapper, host.wrapper, settingsField, profileNote, importRdp, sshGroup, note.wrapper, tags.wrapper, favorite);
   update();
-  return () => {
+  const read = () => {
     const extras = {
       ...(tags.input.value.trim() ? { tags: tags.input.value } : {}),
       ...(favoriteInput.checked && select.value !== 'group' ? { favorite: true } : {}),
@@ -159,6 +185,7 @@ export function destinationFields(form, destination, onRdpImported, allowGroup =
       ? { type: 'rdp', host: host.input.value.trim(), ...keepProfile, ...preset, ...extras }
       : { url: url.input.value.trim(), ...extras };
   };
+  return { read, setGroupAllowed, url, kind: () => select.value };
 }
 
 /**

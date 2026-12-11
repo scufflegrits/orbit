@@ -146,14 +146,20 @@
             <li>Use the trash button below the pencil to remove it. The confirmation names the item and counts what goes with it. <strong>Undo removal</strong> brings back the last removed item and everything in it, even after a reload. Replacing or resetting the map clears it; for anything older, use History.</li>
           </ul>
 
-          <h3>Add a link quickly</h3>
-          <p>Paste a web address into Quick find and choose <strong>Add this link to your map</strong>, or choose <strong>Add a link</strong> (or <strong>Add &lt;address&gt;</strong>) in the command palette. Pick a sun to add it as a planet, or a planet to add it as a moon. <strong>Paste from clipboard</strong> fills the address when the browser allows it.</p>
+          <h3>Add a link</h3>
+          <p>Every way of adding a planet or moon opens the same form: <strong>Add a link</strong> in the sun list or the command palette, <strong>Add planet</strong> in a sun, <strong>Add moon</strong> in a planet, a web address pasted into Quick find (<strong>Add this link to your map</strong>), or <strong>Add &lt;address&gt;</strong> in the palette.</p>
+          <ul>
+            <li>Choose the <strong>Sun</strong>. Leave <strong>Planet</strong> at <strong>None</strong> to add a planet, or pick one of its planets to add a moon. The form starts in the sun or planet you came from; otherwise it starts where you last added a link in this tab.</li>
+            <li>It has every field of the editor: a website, Remote Desktop or SSH destination, a note, tags and favorite. A planet can also be a group; a moon can't.</li>
+            <li>The name is filled from a website's address or an imported .rdp file until you type your own. A website added without a name uses that suggestion, and an address starting <code>www.</code> gets <code>https://</code>.</li>
+            <li><strong>Paste from clipboard</strong> fills the website address when the browser allows it.</li>
+          </ul>
 
           <h3>Group planets</h3>
           <ol class="steps">
-            <li>In Edit links, open a sun and choose <strong>Add planet</strong>.</li>
-            <li>Set <strong>Kind</strong> to <strong>Group (no link)</strong>, name it, and save.</li>
-            <li>Use <strong>Add link</strong> for each website, Remote Desktop or SSH link in the group.</li>
+            <li>In Edit links, open a sun and choose <strong>Add planet</strong> (or use <strong>Add a link</strong> with <strong>Planet</strong> left at <strong>None</strong>).</li>
+            <li>Set <strong>Kind</strong> to <strong>Group (no link)</strong>, name it, and select <strong>Add planet</strong>.</li>
+            <li>Use <strong>Add moon</strong> in the group for each website, Remote Desktop or SSH link in it.</li>
           </ol>
           <p>Groups can start empty, and can have notes and tags. Change <strong>Kind</strong> to switch between a group and a linked planet; both keep their moons. Switching to a group asks before removing the planet's address, and switching back needs a destination. <strong>Export planet</strong> keeps the group intact; <strong>Share links as a pack</strong> exports its links for someone to import one by one.</p>
 

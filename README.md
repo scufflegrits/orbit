@@ -36,7 +36,7 @@ The Help guide, [`help.html`](help.html), explains everything. Its sections:
 
 - [Find and open links](help.html#find-and-open): the Galaxy and Systems, group planets, Quick find, the command palette, favorites, Open all, list view, notes, and placeholders.
 - [Change how the Galaxy looks](help.html#change-the-galaxy): themes, fonts, background, animations, site icons, and sun icons.
-- [Edit your map](help.html#edit-your-map): Edit links, editing from the map, quick add, group planets, dragging in Edit mode, import, export, duplicates, link checking, History, and backups.
+- [Edit your map](help.html#edit-your-map): Edit links, editing from the map, adding links, group planets, dragging in Edit mode, import, export, duplicates, link checking, History, and backups.
 - [Workspaces](help.html#workspaces), [Routines](help.html#routines), [Remote Desktop](help.html#remote-desktop), [SSH](help.html#ssh), [Team map](help.html#team-map), and [Keyboard](help.html#keyboard).
 - [Settings reference](help.html#settings): every setting, group by group.
 

@@ -1,4 +1,5 @@
 import { isGroup } from '../core/destination.js';
+import { newPlanetId } from '../core/map-ops.js';
 import { counted } from '../core/words.js';
 import { store } from '../state/page-store.js';
 import { readBoolean } from '../state/prefs.js';
@@ -43,7 +44,7 @@ export function removeMapItem(path) {
     next[sunIndex].links.splice(planetIndex, 1);
   } else {
     const parent = next[sunIndex].links[planetIndex];
-    parent.planetId ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    parent.planetId ??= newPlanetId();
     undoRecord.planetId = parent.planetId;
     parent.moons.splice(moonIndex, 1);
   }

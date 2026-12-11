@@ -7,6 +7,7 @@ What changed in each version of Orbit, newest first. Your version is shown in Se
 ### Changed
 
 - **Whole-map exports are named by date and time.** **Whole map (JSON)** and **Back up now** save `orbitlinks-YYYYMMDD-HHMM.json` in your local time (for example `orbitlinks-20260102-0304.json`) instead of `orbit-links.json`, so backups no longer overwrite each other. Sun, planet, moon and link-pack exports keep their names.
+- **One form adds a link anywhere.** **Add a link**, a sun's **Add planet**, a planet's **Add moon**, the command palette, and an address pasted into Quick find all open the same form. Choose the **Sun**, and a **Planet** to add a moon, from two short lists; the form has every editor field, so Remote Desktop, SSH, group, note, tags and favorite work from any of them. It starts where you came from, or where you last added a link in this tab. The website field is **Destination URL** everywhere.
 - **The Edit links tree follows the item you are editing.** Opening a sun, planet or moon, from the tree, the editor, or a Galaxy pencil, scrolls the tree just enough to show its row, even when names repeat. Only the tree moves; focus and the editor stay where they were.
 
 ## 4.0.1 — 2026-12-06

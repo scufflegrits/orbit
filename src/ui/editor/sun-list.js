@@ -7,7 +7,7 @@ import { hooks } from '../hooks.js';
 import { closeMenu, showMenuPanel } from '../menu/menu.js';
 import { backupDue, backupReminder } from '../notices/backup.js';
 import { team } from '../team-map.js';
-import { showQuickAdd } from './quick-add.js';
+import { showAddLink } from './add-link.js';
 import { applyEditorChange, copyGroups, editorActions, editorButton, editorExportRow, editorHeader, editorRowActions, editorTree, focusMovedRow, moveEntry } from './kit.js';
 import { leaveEditorPage, renderEditorTree } from './page.js';
 import { dataSourceLabel, groups, menuContent, quickFind, setFindQuery } from '../page.js';
@@ -55,7 +55,7 @@ export function showSunList() {
   if (due) menuContent.append(backupReminder(due));
   editorActions().append(
     tip(editorButton('Add sun', () => nav.showSunEditor(null), 'editor-primary'), 'Create a new sun, a group of planets, at the end of your Galaxy.'),
-    tip(editorButton('Add a link', () => showQuickAdd('')), 'Add a planet or moon quickly by pasting its address.'),
+    tip(editorButton('Add a link', () => showAddLink()), 'Add a planet or moon to any sun, with any kind of link.'),
   );
   menuContent.append(element('h4', 'editor-section-title', 'Suns'));
   const list = element('div', 'editor-list');

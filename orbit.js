@@ -465,6 +465,9 @@ prompt for credentials:i:1\r
     let copy = clone(item);
     return delete copy.team, delete copy.planetId, Array.isArray(copy.links) && (copy.links = copy.links.map(withoutPlanetId)), typeof copy.id == "string" && copy.id.startsWith("team:") && (copy.id = copy.id.slice(5)), copy;
   }
+  function newPlanetId() {
+    return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
   function withoutPlanetId({ planetId: _, ...planet }) {
     return planet;
   }
@@ -1790,7 +1793,7 @@ prompt for credentials:i:1\r
       next[sunIndex].links.splice(planetIndex, 1);
     else {
       let parent = next[sunIndex].links[planetIndex];
-      parent.planetId ?? (parent.planetId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("")), undoRecord.planetId = parent.planetId, parent.moons.splice(moonIndex, 1);
+      parent.planetId ?? (parent.planetId = newPlanetId()), undoRecord.planetId = parent.planetId, parent.moons.splice(moonIndex, 1);
     }
     if (store.saveMap({ groups: next }, `Removed ${kind} ${item.name}`, { undoRecord, expectRevision: revision }), store.clearWarning(), setStorageWarning(""), kind === "sun" && location.hash === `#group/${encodeURIComponent(sun.id)}`) {
       let url = new URL(location.href);
@@ -1815,6 +1818,9 @@ prompt for credentials:i:1\r
     },
     /** @type {(data: any, options?: any) => void} */
     showImportReview: () => {
+    },
+    /** @type {(options?: {sun?: number, planet?: number | null, address?: string, back?: () => void}) => void} */
+    showAddLink: () => {
     },
     /** @type {() => void} */
     renderEditorTree: () => {
@@ -3954,7 +3960,118 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     }), scored.sort((a, b) => b.match.score - a.match.score || a.order - b.order), scored.map((item) => item.match);
   }
 
-  // src/ui/editor/quick-add.js
+  // src/ui/editor/fields.js
+  function destinationFields(form, destination, onRdpImported, allowGroup = !1) {
+    let type = element("label", "editor-field"), typeLabel = element("span", "");
+    type.append(typeLabel);
+    let select = document.createElement("select");
+    for (let [value, label] of [["web", "Website"], ["rdp", "Windows Remote Desktop"], ["ssh", "SSH"]]) {
+      let option = element("option", "", label);
+      option.value = value, select.append(option);
+    }
+    let groupOption = null, setGroupAllowed = (allowed) => {
+      let fieldName = allowed ? "Kind" : "Destination type";
+      if (typeLabel.textContent = fieldName, select.setAttribute("aria-label", fieldName), allowed && !groupOption)
+        groupOption = /** @type {HTMLOptionElement} */
+        element("option", "", "Group (no link)"), groupOption.value = "group", select.append(groupOption);
+      else if (!allowed && groupOption) {
+        let wasGroup = select.value === "group";
+        if (groupOption.remove(), groupOption = null, wasGroup)
+          return select.value = "web", update(), !0;
+      }
+      return !1;
+    };
+    setGroupAllowed(allowGroup), select.value = destination.type || "web", type.append(select);
+    let url = editorField("Destination URL", destination.url || "", "url"), host = editorField("Computer name or IP address", destination.type === "rdp" ? destination.host : ""), sshHost = editorField("SSH host", destination.type === "ssh" ? destination.host : ""), username = editorField("SSH username (optional)", destination.username ?? ""), port = editorField("SSH port (optional)", destination.port ?? "");
+    port.input.inputMode = "numeric";
+    let preview = editorField("SSH command", "");
+    preview.input.readOnly = !0;
+    let sshStatus = element("p", "data-source");
+    sshStatus.setAttribute("role", "status");
+    let sshFields = () => {
+      let rawPort = port.input.value.trim();
+      return {
+        host: sshHost.input.value,
+        username: username.input.value,
+        ...rawPort ? { port: /^[0-9]+$/.test(rawPort) ? Number(rawPort) : rawPort } : {}
+      };
+    }, copyCommand = editorButton("Copy SSH command", async () => {
+      let command = preview.input.value;
+      if (command)
+        try {
+          await navigator.clipboard.writeText(command), preview.input.value === command && (sshStatus.textContent = "SSH command copied.");
+        } catch {
+          if (preview.input.value !== command) return;
+          preview.input.focus(), preview.input.select(), sshStatus.textContent = "The browser blocked clipboard access. Press Ctrl+C or Command+C to copy the selected command.";
+        }
+    }), sshGroup = element("div", "editor-form ssh-fields");
+    sshGroup.append(sshHost.wrapper, username.wrapper, port.wrapper, preview.wrapper, copyCommand, sshStatus);
+    let updateCommand = () => {
+      sshStatus.textContent = "";
+      try {
+        preview.input.value = sshCommand(validSshFields(sshFields(), "This link"));
+      } catch (error) {
+        preview.input.value = "", (sshHost.input.value || username.input.value || port.input.value) && (sshStatus.textContent = /** @type {Error} */
+        error.message);
+      }
+      copyCommand.disabled = !preview.input.value;
+    };
+    sshGroup.addEventListener("input", updateCommand);
+    let rdpProfile = destination.rdpProfile || null, profileNote = element("p", "data-source", rdpProfile ? "Custom .rdp settings are saved with this link." : "No custom .rdp settings are saved."), settingsField = element("label", "editor-field");
+    settingsField.append(element("span", "", "Connection settings"));
+    let settingsSelect = document.createElement("select");
+    settingsSelect.setAttribute("aria-label", "Connection settings"), settingsField.append(settingsSelect);
+    let fillSettings = (selected) => {
+      settingsSelect.replaceChildren();
+      let add = (value, label) => {
+        let option = element("option", "", label);
+        option.value = value, settingsSelect.append(option);
+      };
+      add("none", "None (just the computer)"), rdpProfile && add("own", "Imported .rdp settings"), rdpPresets.forEach((preset) => add(`preset:${preset.id}`, `Preset: ${preset.name}`)), settingsSelect.value = [...settingsSelect.options].some((option) => option.value === selected) ? selected : "none";
+    };
+    fillSettings(destination.rdpPreset ? `preset:${destination.rdpPreset}` : rdpProfile ? "own" : "none");
+    let importRdp = editorButton("Import .rdp file", () => {
+      let input = document.createElement("input");
+      input.type = "file", input.accept = ".rdp,application/x-rdp", input.addEventListener("change", async () => {
+        let files = input.files;
+        if (files?.length)
+          try {
+            let parsed = parseRdpProfile(await readRdpText(files[0]));
+            select.value = "rdp", host.input.value = parsed.host, rdpProfile = parsed.content, fillSettings("own"), profileNote.textContent = `${parsed.settings} connection settings imported. ${parsed.removed ? `${parsed.removed} password, token, or signature settings excluded. ` : ""}Save this link to keep the profile.`, update(), onRdpImported?.(files[0]);
+          } catch (error) {
+            editorError(`RDP import failed: ${/** @type {any} */
+            error.message}`);
+          }
+      }), input.click();
+    }), update = () => {
+      url.wrapper.hidden = select.value !== "web", host.wrapper.hidden = select.value !== "rdp", sshGroup.hidden = select.value !== "ssh", sshGroup.hidden || updateCommand(), profileNote.hidden = select.value !== "rdp", importRdp.hidden = select.value !== "rdp", settingsField.hidden = select.value !== "rdp", favorite.hidden = select.value === "group", url.input.disabled = select.value !== "web";
+    };
+    select.addEventListener("change", update);
+    let note = editorField("Note", destination.note || "", "textarea");
+    note.input.setAttribute("aria-label", "Note"), note.input.maxLength = 500, note.input.placeholder = "Optional: what this link is for, or a hint such as which account to use", note.wrapper.append(element("small", "editor-hint", "Shown on hover and in search. Never put passwords here; notes are plain text in your browser and in exports."));
+    let tags = editorField("Tags", (destination.tags || []).join(", "));
+    tags.input.placeholder = "For example: prod, windows", tags.input.setAttribute("aria-label", "Tags"), tags.wrapper.append(element("small", "editor-hint", "Separate tags with commas. Find tagged links with #tag in Quick find."));
+    let favorite = element("label", "editor-check"), favoriteInput = document.createElement("input");
+    return favoriteInput.type = "checkbox", favoriteInput.checked = destination.favorite === !0, favorite.append(favoriteInput, element("span", "", "Favorite (shown at the top of the Galaxy)")), url.wrapper.append(element("small", "editor-hint", "Use {name} for a part that changes, such as https://jira.example.com/browse/{ticket}; Orbit asks for it when you open the link.")), form.append(type, url.wrapper, host.wrapper, settingsField, profileNote, importRdp, sshGroup, note.wrapper, tags.wrapper, favorite), update(), { read: () => {
+      let extras = {
+        ...tags.input.value.trim() ? { tags: tags.input.value } : {},
+        ...favoriteInput.checked && select.value !== "group" ? { favorite: !0 } : {},
+        ...note.input.value.trim() ? { note: note.input.value } : {}
+      };
+      if (select.value === "group") return { type: "group", ...extras };
+      if (select.value === "ssh") return { type: "ssh", ...sshFields(), ...extras };
+      let choice = settingsSelect.value, keepProfile = rdpProfile && choice !== "none" ? { rdpProfile } : {}, preset = choice.startsWith("preset:") ? { rdpPreset: choice.slice(7) } : {};
+      return select.value === "rdp" ? { type: "rdp", host: host.input.value.trim(), ...keepProfile, ...preset, ...extras } : { url: url.input.value.trim(), ...extras };
+    }, setGroupAllowed, url, kind: () => select.value };
+  }
+  function editorGroup(label, ...controls) {
+    let group = element("section", "editor-group"), heading = element("h4", "editor-group-label", label);
+    heading.id = `editor-group-${label.toLowerCase().replaceAll(" ", "-")}`, group.setAttribute("aria-labelledby", heading.id);
+    let actions = element("div", "editor-actions");
+    actions.append(...controls), group.append(heading, actions), menuContent.append(group);
+  }
+
+  // src/ui/editor/add-link.js
   function typedAddress(text) {
     let value = String(text || "").trim();
     if (/\s/.test(value) || !value) return null;
@@ -3979,61 +4096,128 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     let node = element("button", "find-item find-add");
     node.type = "button", node.append(element("span", "find-kind", "Add"));
     let copy = element("span", "find-copy");
-    return copy.append(element("strong", "", "Add this link to your map"), element("small", "", address)), node.append(copy, element("span", "find-arrow", "+")), node.addEventListener("click", () => showQuickAdd(address)), node;
+    return copy.append(element("strong", "", "Add this link to your map"), element("small", "", address)), node.append(copy, element("span", "find-arrow", "+")), node.addEventListener("click", () => showAddLink({ address })), node;
   }
-  function showQuickAdd(address = "") {
-    modes.menuOpen() || openMenu(), editorTree || openEditorPage(), editorHeader("Add a link", nav.showSunList);
-    let targets = [];
-    if (groups.forEach((sun, sunIndex) => {
-      sun.team || (targets.push([`sun:${sunIndex}`, `${sun.name} (as a planet)`]), sun.links.forEach((planet, planetIndex) => targets.push([`planet:${sunIndex}:${planetIndex}`, `${sun.name} → ${planet.name} (as a moon)`])));
-    }), !targets.length) {
-      menuContent.append(element("p", "editor-note", "Add a sun to your map first; links are added to a sun as planets or to a planet as moons.")), editorActions().append(editorButton("Add sun", () => nav.showSunEditor(null), "editor-primary"));
+  var lastDestination = /* @__PURE__ */ new Map();
+  function startingDestination(options, firstPersonal) {
+    if (options.sun !== void 0) return { sun: options.sun, planet: options.planet ?? null };
+    let last2 = lastDestination.get(activeWorkspace()), sun = last2 ? groups.findIndex((item) => !item.team && item.id === last2.sun) : -1;
+    if (sun < 0) return { sun: firstPersonal, planet: null };
+    let planet = last2?.planet ? groups[sun].links.findIndex((item) => item.planetId === last2.planet) : -1;
+    return { sun, planet: planet < 0 ? null : planet };
+  }
+  function selectField(label, options) {
+    let field = element("label", "editor-field");
+    field.append(element("span", "", label));
+    let select = document.createElement("select");
+    return select.setAttribute("aria-label", label), field.append(select), fillSelect(select, options), { field, select };
+  }
+  function fillSelect(select, options) {
+    select.replaceChildren(...options.map(([value, text]) => {
+      let option = (
+        /** @type {HTMLOptionElement} */
+        element("option", "", text)
+      );
+      return option.value = value, option;
+    }));
+  }
+  function planetOptions(sun) {
+    return [
+      ["", "None: add as a planet"],
+      ...sun.links.map((planet, index) => (
+        /** @type {[string, string]} */
+        [String(index), isGroup(planet) ? `${planet.name} (group)` : planet.name]
+      ))
+    ];
+  }
+  function showAddLink(options = {}) {
+    let { address = "" } = options, back = options.back || nav.showSunList;
+    modes.menuOpen() || openMenu(), editorTree || openEditorPage();
+    let firstPersonal = groups.findIndex((sun) => !sun.team);
+    if (firstPersonal < 0) {
+      editorHeader("Add a link", back), menuContent.append(element("p", "editor-note", "Add a sun to your map first; links are added to a sun as planets or to a planet as moons.")), editorActions().append(editorButton("Add sun", () => nav.showSunEditor(null), "editor-primary"));
       return;
     }
-    menuContent.append(element("p", "", "Add a website to a sun as a planet, or to a planet as a moon."));
-    let form = element("form", "editor-form"), url = editorField("Address", address, "url");
-    url.input.setAttribute("aria-label", "Address");
-    let name = editorField("Name", address ? suggestedName(address) : "");
-    name.input.setAttribute("aria-label", "Name");
-    let nameEdited = !1;
+    let start2 = startingDestination(options, firstPersonal), startLabel = start2.planet === null ? "Add planet" : "Add moon", header = editorHeader(startLabel, back, start2.planet === null ? [start2.sun, null] : [start2.sun, start2.planet, null]), title = (
+      /** @type {HTMLElement} */
+      header.querySelector("h3")
+    ), status = element("p", "editor-add-status");
+    status.setAttribute("role", "status"), menuContent.append(status);
+    let form = (
+      /** @type {HTMLFormElement} */
+      element("form", "editor-form")
+    );
+    form.noValidate = !0;
+    let sunField = selectField("Sun", groups.flatMap((sun, index) => sun.team ? [] : [
+      /** @type {[string, string]} */
+      [sun.id, sun.name]
+    ]));
+    sunField.select.value = groups[start2.sun].id;
+    let planetField = selectField("Planet", planetOptions(groups[start2.sun]));
+    planetField.select.value = start2.planet === null ? "" : String(start2.planet);
+    let name = editorField(start2.planet === null ? "Planet name" : "Moon name", address ? suggestedName(address) : ""), nameLabel = (
+      /** @type {HTMLElement} */
+      name.wrapper.firstChild
+    ), nameTyped = !1;
     name.input.addEventListener("input", () => {
-      nameEdited = !0;
-    }), url.input.addEventListener("input", () => {
-      nameEdited || (name.input.value = suggestedName(url.input.value));
+      nameTyped = name.input.value.trim() !== "";
     });
+    let suggest = (value) => {
+      nameTyped || (name.input.value = value);
+    };
+    form.append(sunField.field, planetField.field, name.wrapper);
+    let fields = destinationFields(
+      form,
+      address ? { url: address } : {},
+      (file) => {
+        suggest(file.name.replace(/\.rdp$/i, "")), syncPaste();
+      },
+      start2.planet === null
+    );
+    fields.url.input.addEventListener("input", () => suggest(suggestedName(typedAddress(fields.url.input.value) || fields.url.input.value)));
     let paste = editorButton("Paste from clipboard", async () => {
       try {
         let text = (await navigator.clipboard.readText()).trim();
-        url.input.value = typedAddress(text) || text, url.input.dispatchEvent(new Event("input"));
+        fields.url.input.value = typedAddress(text) || text, fields.url.input.dispatchEvent(new Event("input"));
       } catch {
-        editorError("The browser did not allow Orbit to read the clipboard. Click in Address and press Ctrl+V instead.");
+        editorError("The browser did not allow Orbit to read the clipboard. Click in Destination URL and press Ctrl+V instead.");
       }
-    }), target = element("label", "editor-field");
-    target.append(element("span", "", "Add to"));
-    let select = document.createElement("select");
-    select.setAttribute("aria-label", "Add to"), targets.forEach(([value, label]) => {
-      let option = element("option", "", label);
-      option.value = value, select.append(option);
-    }), target.append(select);
-    let actions = element("div", "editor-actions"), save = element("button", "editor-primary", "Add link");
-    save.type = "submit", actions.append(save), form.append(url.wrapper, paste, name.wrapper, target, actions), form.addEventListener("submit", (event) => {
+    });
+    fields.url.wrapper.after(paste);
+    let syncPaste = () => {
+      paste.hidden = fields.kind() !== "web";
+    };
+    form.addEventListener("change", syncPaste), attachItemToolbar(header, form, startLabel);
+    let save = (
+      /** @type {HTMLElement} */
+      header.querySelector(".editor-save-button")
+    ), sunIndex = () => groups.findIndex((sun) => !sun.team && sun.id === sunField.select.value), refresh = (note = "") => {
+      let sun = groups[sunIndex()], planet = planetField.select.value === "" ? null : sun.links[Number(planetField.select.value)], label = planet ? "Add moon" : "Add planet";
+      title.textContent = label, save.textContent = label, nameLabel.textContent = planet ? "Moon name" : "Planet name", fields.setGroupAllowed(!planet) && (note = "Moons can't be groups, so Kind is now Website."), status.textContent = `${planet ? `Adds a moon to ${sun.name} → ${planet.name}.` : `Adds a planet to ${sun.name}.`}${note ? ` ${note}` : ""}`, syncPaste();
+    }, shownSun = sunField.select.value;
+    sunField.select.addEventListener("change", () => {
+      sunField.select.value !== shownSun && (shownSun = sunField.select.value, fillSelect(planetField.select, planetOptions(groups[sunIndex()])), refresh());
+    }), planetField.select.addEventListener("change", () => refresh()), refresh(), form.addEventListener("submit", (event) => {
       event.preventDefault();
-      let address2 = typedAddress(url.input.value) || url.input.value.trim(), value = { name: name.input.value.trim() || suggestedName(address2), url: address2 }, next = copyGroups(), [kind, sunIndex, planetIndex] = select.value.split(":");
-      if (kind === "sun")
-        next[Number(sunIndex)].links.push({ ...value, moons: [] }), applyEditorChange(
-          next,
-          () => nav.showPlanetEditor(Number(sunIndex), next[Number(sunIndex)].links.length - 1),
-          { label: `Added planet ${value.name}` }
-        );
+      let sunAt = sunIndex();
+      if (sunAt < 0) return editorError("That sun is no longer on your map.");
+      let planetAt = planetField.select.value === "" ? null : Number(planetField.select.value), destination = (
+        /** @type {any} */
+        fields.read()
+      ), website = !destination.type;
+      website && (destination.url = typedAddress(destination.url) || destination.url);
+      let value = { name: name.input.value.trim() || (website && typedAddress(destination.url) ? suggestedName(destination.url) : ""), ...destination }, next = copyGroups(), sunId = next[sunAt].id, workspace = activeWorkspace();
+      if (planetAt === null)
+        next[sunAt].links.push({ ...value, moons: [] }), applyEditorChange(next, () => {
+          lastDestination.set(workspace, { sun: sunId, planet: null }), nav.showPlanetEditor(sunAt, next[sunAt].links.length - 1);
+        }, { label: `Added planet ${value.name}` });
       else {
-        let moons = next[Number(sunIndex)].links[Number(planetIndex)].moons;
-        moons.push(value), applyEditorChange(
-          next,
-          () => nav.showMoonEditor(Number(sunIndex), Number(planetIndex), moons.length - 1),
-          { label: `Added moon ${value.name}` }
-        );
+        let parent = next[sunAt].links[planetAt];
+        parent.planetId ?? (parent.planetId = newPlanetId()), parent.moons.push(value), applyEditorChange(next, () => {
+          lastDestination.set(workspace, { sun: sunId, planet: parent.planetId }), nav.showMoonEditor(sunAt, planetAt, parent.moons.length - 1);
+        }, { label: `Added moon ${value.name}` });
       }
-    }), menuContent.append(form), (address ? name.input : url.input).focus();
+    }), menuContent.append(form), (address ? name.input : fields.url.input).focus();
   }
 
   // src/ui/editor/tools/packs.js
@@ -4446,7 +4630,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       { label: "Edit routines", run: () => {
         openMenu(), openEditorPage(), showRoutines();
       } },
-      { label: "Add a link", run: () => showQuickAdd("") },
+      { label: "Add a link", run: () => showAddLink() },
       ...loadWorkspaces().filter((item) => item.id !== activeWorkspace()).map((item) => {
         let duplicate = loadWorkspaces().some((other) => other.id !== item.id && other.name.toLocaleLowerCase() === item.name.toLocaleLowerCase()), suffix = defaultWorkspace(item.id) && duplicate ? " (default)" : "";
         return { label: `Switch to workspace: ${item.name}${suffix}`, run: () => switchWorkspace(item.id) };
@@ -4458,7 +4642,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
   }
   function paletteEntries(query) {
     let words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean), commands = paletteCommands().filter((command) => words.every((word) => command.label.toLocaleLowerCase().includes(word))), matches = query.trim() ? findMatches(groups, query).slice(0, 40) : [], entries = commands.map((command) => ({ kind: "Command", label: command.label, run: command.run })), address = typedAddress(query);
-    address && entries.unshift({ kind: "Command", label: `Add ${address}`, run: () => showQuickAdd(address) });
+    address && entries.unshift({ kind: "Command", label: `Add ${address}`, run: () => showAddLink({ address }) });
     for (
       let match of
       /** @type {any[]} */
@@ -4860,108 +5044,6 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       }
   }
 
-  // src/ui/editor/fields.js
-  function destinationFields(form, destination, onRdpImported, allowGroup = !1) {
-    let type = element("label", "editor-field"), fieldName = allowGroup ? "Kind" : "Destination type";
-    type.append(element("span", "", fieldName));
-    let select = document.createElement("select");
-    select.setAttribute("aria-label", fieldName);
-    let kinds = [["web", "Website"], ["rdp", "Windows Remote Desktop"], ["ssh", "SSH"]];
-    allowGroup && kinds.push(["group", "Group (no link)"]);
-    for (let [value, label] of kinds) {
-      let option = element("option", "", label);
-      option.value = value, select.append(option);
-    }
-    select.value = destination.type || "web", type.append(select);
-    let url = editorField("Destination URL", destination.url || "", "url"), host = editorField("Computer name or IP address", destination.type === "rdp" ? destination.host : ""), sshHost = editorField("SSH host", destination.type === "ssh" ? destination.host : ""), username = editorField("SSH username (optional)", destination.username ?? ""), port = editorField("SSH port (optional)", destination.port ?? "");
-    port.input.inputMode = "numeric";
-    let preview = editorField("SSH command", "");
-    preview.input.readOnly = !0;
-    let sshStatus = element("p", "data-source");
-    sshStatus.setAttribute("role", "status");
-    let sshFields = () => {
-      let rawPort = port.input.value.trim();
-      return {
-        host: sshHost.input.value,
-        username: username.input.value,
-        ...rawPort ? { port: /^[0-9]+$/.test(rawPort) ? Number(rawPort) : rawPort } : {}
-      };
-    }, copyCommand = editorButton("Copy SSH command", async () => {
-      let command = preview.input.value;
-      if (command)
-        try {
-          await navigator.clipboard.writeText(command), preview.input.value === command && (sshStatus.textContent = "SSH command copied.");
-        } catch {
-          if (preview.input.value !== command) return;
-          preview.input.focus(), preview.input.select(), sshStatus.textContent = "The browser blocked clipboard access. Press Ctrl+C or Command+C to copy the selected command.";
-        }
-    }), sshGroup = element("div", "editor-form ssh-fields");
-    sshGroup.append(sshHost.wrapper, username.wrapper, port.wrapper, preview.wrapper, copyCommand, sshStatus);
-    let updateCommand = () => {
-      sshStatus.textContent = "";
-      try {
-        preview.input.value = sshCommand(validSshFields(sshFields(), "This link"));
-      } catch (error) {
-        preview.input.value = "", (sshHost.input.value || username.input.value || port.input.value) && (sshStatus.textContent = /** @type {Error} */
-        error.message);
-      }
-      copyCommand.disabled = !preview.input.value;
-    };
-    sshGroup.addEventListener("input", updateCommand);
-    let rdpProfile = destination.rdpProfile || null, profileNote = element("p", "data-source", rdpProfile ? "Custom .rdp settings are saved with this link." : "No custom .rdp settings are saved."), settingsField = element("label", "editor-field");
-    settingsField.append(element("span", "", "Connection settings"));
-    let settingsSelect = document.createElement("select");
-    settingsSelect.setAttribute("aria-label", "Connection settings"), settingsField.append(settingsSelect);
-    let fillSettings = (selected) => {
-      settingsSelect.replaceChildren();
-      let add = (value, label) => {
-        let option = element("option", "", label);
-        option.value = value, settingsSelect.append(option);
-      };
-      add("none", "None (just the computer)"), rdpProfile && add("own", "Imported .rdp settings"), rdpPresets.forEach((preset) => add(`preset:${preset.id}`, `Preset: ${preset.name}`)), settingsSelect.value = [...settingsSelect.options].some((option) => option.value === selected) ? selected : "none";
-    };
-    fillSettings(destination.rdpPreset ? `preset:${destination.rdpPreset}` : rdpProfile ? "own" : "none");
-    let importRdp = editorButton("Import .rdp file", () => {
-      let input = document.createElement("input");
-      input.type = "file", input.accept = ".rdp,application/x-rdp", input.addEventListener("change", async () => {
-        let files = input.files;
-        if (files?.length)
-          try {
-            let parsed = parseRdpProfile(await readRdpText(files[0]));
-            select.value = "rdp", host.input.value = parsed.host, rdpProfile = parsed.content, fillSettings("own"), profileNote.textContent = `${parsed.settings} connection settings imported. ${parsed.removed ? `${parsed.removed} password, token, or signature settings excluded. ` : ""}Save this link to keep the profile.`, update(), onRdpImported?.(files[0]);
-          } catch (error) {
-            editorError(`RDP import failed: ${/** @type {any} */
-            error.message}`);
-          }
-      }), input.click();
-    }), update = () => {
-      url.wrapper.hidden = select.value !== "web", host.wrapper.hidden = select.value !== "rdp", sshGroup.hidden = select.value !== "ssh", sshGroup.hidden || updateCommand(), profileNote.hidden = select.value !== "rdp", importRdp.hidden = select.value !== "rdp", settingsField.hidden = select.value !== "rdp", favorite.hidden = select.value === "group", url.input.disabled = select.value !== "web";
-    };
-    select.addEventListener("change", update);
-    let note = editorField("Note", destination.note || "", "textarea");
-    note.input.setAttribute("aria-label", "Note"), note.input.maxLength = 500, note.input.placeholder = "Optional: what this link is for, or a hint such as which account to use", note.wrapper.append(element("small", "editor-hint", "Shown on hover and in search. Never put passwords here; notes are plain text in your browser and in exports."));
-    let tags = editorField("Tags", (destination.tags || []).join(", "));
-    tags.input.placeholder = "For example: prod, windows", tags.input.setAttribute("aria-label", "Tags"), tags.wrapper.append(element("small", "editor-hint", "Separate tags with commas. Find tagged links with #tag in Quick find."));
-    let favorite = element("label", "editor-check"), favoriteInput = document.createElement("input");
-    return favoriteInput.type = "checkbox", favoriteInput.checked = destination.favorite === !0, favorite.append(favoriteInput, element("span", "", "Favorite (shown at the top of the Galaxy)")), url.wrapper.append(element("small", "editor-hint", "Use {name} for a part that changes, such as https://jira.example.com/browse/{ticket}; Orbit asks for it when you open the link.")), form.append(type, url.wrapper, host.wrapper, settingsField, profileNote, importRdp, sshGroup, note.wrapper, tags.wrapper, favorite), update(), () => {
-      let extras = {
-        ...tags.input.value.trim() ? { tags: tags.input.value } : {},
-        ...favoriteInput.checked && select.value !== "group" ? { favorite: !0 } : {},
-        ...note.input.value.trim() ? { note: note.input.value } : {}
-      };
-      if (select.value === "group") return { type: "group", ...extras };
-      if (select.value === "ssh") return { type: "ssh", ...sshFields(), ...extras };
-      let choice = settingsSelect.value, keepProfile = rdpProfile && choice !== "none" ? { rdpProfile } : {}, preset = choice.startsWith("preset:") ? { rdpPreset: choice.slice(7) } : {};
-      return select.value === "rdp" ? { type: "rdp", host: host.input.value.trim(), ...keepProfile, ...preset, ...extras } : { url: url.input.value.trim(), ...extras };
-    };
-  }
-  function editorGroup(label, ...controls) {
-    let group = element("section", "editor-group"), heading = element("h4", "editor-group-label", label);
-    heading.id = `editor-group-${label.toLowerCase().replaceAll(" ", "-")}`, group.setAttribute("aria-labelledby", heading.id);
-    let actions = element("div", "editor-actions");
-    actions.append(...controls), group.append(heading, actions), menuContent.append(group);
-  }
-
   // src/services/link-check.js
   async function checkLinks(urls, { onProgress = () => {
   }, fetch = (url, init2) => globalThis.fetch(url, init2) } = {}) {
@@ -5203,7 +5285,7 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
     let due = backupDue2();
     due && menuContent.append(backupReminder(due)), editorActions().append(
       tip(editorButton("Add sun", () => nav.showSunEditor(null), "editor-primary"), "Create a new sun, a group of planets, at the end of your Galaxy."),
-      tip(editorButton("Add a link", () => showQuickAdd("")), "Add a planet or moon quickly by pasting its address.")
+      tip(editorButton("Add a link", () => showAddLink()), "Add a planet or moon to any sun, with any kind of link.")
     ), menuContent.append(element("h4", "editor-section-title", "Suns"));
     let list = element("div", "editor-list"), firstPersonal = groups.findIndex((sun) => !sun.team);
     groups.forEach((sun, index) => {
@@ -5446,7 +5528,7 @@ ${preset.settings}`, `the ${preset.name} preset`);
         (amount) => moveSun(index, amount, showSunEditor)
       ), sunTools.append(editorButton("Export sun", () => exportItem("sun", groups[index])), position), menuContent.append(sunTools), menuContent.append(element("h4", "editor-section-title", "Planets")), menuContent.append(editorChildList([index], (planetIndex) => showPlanetEditor(index, planetIndex)));
       let planetActions = editorActions();
-      planetActions.append(editorButton("Add planet", () => showPlanetEditor(index, null), "editor-primary")), planetActions.append(editorButton("Import planet", () => importItem("planet", index))), planetActions.append(editorButton("Import .rdp files as planets", () => showRdpBatchImport("planet", index)));
+      planetActions.append(editorButton("Add planet", () => nav.showAddLink({ sun: index, back: () => showSunEditor(index) }), "editor-primary")), planetActions.append(editorButton("Import planet", () => importItem("planet", index))), planetActions.append(editorButton("Import .rdp files as planets", () => showRdpBatchImport("planet", index)));
       let removal = element("div", "editor-sun-removal");
       removal.append(
         editorButton("Remove sun", () => removeEditorItem([index], showSunList), "editor-danger"),
@@ -5456,16 +5538,14 @@ ${preset.settings}`, `the ${preset.name} preset`);
   }
   function showPlanetEditor(sunIndex, planetIndex) {
     if (groups[sunIndex]?.team) return showTeamItem([sunIndex, planetIndex]);
-    let isNew = planetIndex === null, planet = isNew ? { name: "", url: "", moons: [] } : groups[sunIndex].links[planetIndex], header = editorHeader(isNew ? "Add planet" : `Edit ${planet.name}`, () => showSunEditor(sunIndex), [sunIndex, planetIndex]);
-    if (menuContent.append(element("p", "", `Sun: ${groups[sunIndex].name}`)), !isNew) {
-      let note = duplicateNote(planet, [sunIndex, planetIndex]);
-      note && menuContent.append(note);
-    }
+    if (planetIndex === null) return nav.showAddLink({ sun: sunIndex, back: () => showSunEditor(sunIndex) });
+    let planet = groups[sunIndex].links[planetIndex], header = editorHeader(`Edit ${planet.name}`, () => showSunEditor(sunIndex), [sunIndex, planetIndex]);
+    menuContent.append(element("p", "", `Sun: ${groups[sunIndex].name}`));
+    let note = duplicateNote(planet, [sunIndex, planetIndex]);
+    note && menuContent.append(note);
     let form = element("form", "editor-form"), name = editorField("Planet name", planet.name);
     form.append(name.wrapper);
-    let readDestination = destinationFields(form, planet, (file) => {
-      isNew && !name.input.value.trim() && (name.input.value = file.name.replace(/\.rdp$/i, ""));
-    }, !0), group = isGroup(planet), getPlanet = () => groups[sunIndex].links[planetIndex], refreshToolbar = attachItemToolbar(header, form, isNew ? "Add planet" : "Save planet", isNew ? void 0 : {
+    let { read: readDestination } = destinationFields(form, planet, null, !0), group = isGroup(planet), getPlanet = () => groups[sunIndex].links[planetIndex], refreshToolbar = attachItemToolbar(header, form, "Save planet", {
       kind: "planet",
       getItem: getPlanet,
       index: planetIndex,
@@ -5485,29 +5565,24 @@ ${preset.settings}`, `the ${preset.name} preset`);
         available: () => getPlanet().moons.length > 0
       } } : {}
     });
-    if (form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", (event) => {
       event.preventDefault();
-      let next = copyGroups(), value = {
-        name: name.input.value.trim(),
-        ...readDestination(),
-        moons: isNew ? [] : next[sunIndex].links[planetIndex].moons
-      };
-      !isNew && isGroup(value) && !isGroup(planet) && !confirmed(`${planet.name} will become a group and lose its link ${destinationText(planet)}. Continue?`) || (isNew ? next[sunIndex].links.push(value) : next[sunIndex].links[planetIndex] = { ...value, planetId: next[sunIndex].links[planetIndex].planetId }, applyEditorChange(next, () => showPlanetEditor(
-        sunIndex,
-        isNew ? next[sunIndex].links.length - 1 : planetIndex
-      ), { label: `${isNew ? "Added" : "Saved"} planet ${value.name}` }));
-    }), menuContent.append(form), !isNew) {
-      menuContent.append(element("h4", "editor-section-title", group ? "Links (Moons)" : "Moons"));
-      let empty = group ? element("p", "data-source", "No links yet") : null;
-      empty && menuContent.append(empty);
-      let bulk = editorButton("Apply RDP settings to moons", () => showBulkRdp(sunIndex, planetIndex));
-      menuContent.append(editorChildList([sunIndex, planetIndex], (moonIndex) => showMoonEditor(sunIndex, planetIndex, moonIndex), () => {
-        let moons = getPlanet().moons;
-        empty && (empty.hidden = moons.length > 0), bulk.hidden = !moons.some((moon) => moon.type === "rdp"), refreshToolbar();
-      }));
-      let moonActions = editorActions();
-      moonActions.append(editorButton("Add moon", () => showMoonEditor(sunIndex, planetIndex, null), "editor-primary")), moonActions.append(editorButton("Import moon", () => importItem("moon", sunIndex, planetIndex))), moonActions.append(editorButton("Import .rdp files as moons", () => showRdpBatchImport("moon", sunIndex, planetIndex))), moonActions.append(bulk);
-    }
+      let next = copyGroups(), value = { name: name.input.value.trim(), ...readDestination(), moons: next[sunIndex].links[planetIndex].moons };
+      isGroup(value) && !isGroup(planet) && !confirmed(`${planet.name} will become a group and lose its link ${destinationText(planet)}. Continue?`) || (next[sunIndex].links[planetIndex] = { ...value, planetId: next[sunIndex].links[planetIndex].planetId }, applyEditorChange(next, () => showPlanetEditor(sunIndex, planetIndex), { label: `Saved planet ${value.name}` }));
+    }), menuContent.append(form), menuContent.append(element("h4", "editor-section-title", group ? "Links (Moons)" : "Moons"));
+    let empty = group ? element("p", "data-source", "No links yet") : null;
+    empty && menuContent.append(empty);
+    let bulk = editorButton("Apply RDP settings to moons", () => showBulkRdp(sunIndex, planetIndex));
+    menuContent.append(editorChildList([sunIndex, planetIndex], (moonIndex) => showMoonEditor(sunIndex, planetIndex, moonIndex), () => {
+      let moons = getPlanet().moons;
+      empty && (empty.hidden = moons.length > 0), bulk.hidden = !moons.some((moon) => moon.type === "rdp"), refreshToolbar();
+    }));
+    let moonActions = editorActions();
+    moonActions.append(editorButton("Add moon", () => nav.showAddLink({
+      sun: sunIndex,
+      planet: planetIndex,
+      back: () => showPlanetEditor(sunIndex, planetIndex)
+    }), "editor-primary")), moonActions.append(editorButton("Import moon", () => importItem("moon", sunIndex, planetIndex))), moonActions.append(editorButton("Import .rdp files as moons", () => showRdpBatchImport("moon", sunIndex, planetIndex))), moonActions.append(bulk);
   }
   function showCopyMoon(sunIndex, planetIndex, moonIndex) {
     let sourceSun = groups[sunIndex], sourcePlanet = sourceSun.links[planetIndex], moon = sourcePlanet.moons[moonIndex], back = () => showMoonEditor(sunIndex, planetIndex, moonIndex);
@@ -5530,21 +5605,16 @@ ${preset.settings}`, `the ${preset.name} preset`);
   }
   function showMoonEditor(sunIndex, planetIndex, moonIndex) {
     if (groups[sunIndex]?.team) return showTeamItem([sunIndex, planetIndex, moonIndex]);
-    let isNew = moonIndex === null, planet = groups[sunIndex].links[planetIndex], moon = isNew ? { name: "", url: "" } : planet.moons[moonIndex], addLabel = isGroup(planet) ? "Add link" : "Add moon", header = editorHeader(
-      isNew ? addLabel : `Edit ${moon.name}`,
-      () => showPlanetEditor(sunIndex, planetIndex),
-      [sunIndex, planetIndex, moonIndex]
-    );
-    if (menuContent.append(element("p", "", `${groups[sunIndex].name} sun → ${planet.name} planet`)), !isNew) {
-      let note = duplicateNote(moon, [sunIndex, planetIndex, moonIndex]);
-      note && menuContent.append(note);
-    }
+    if (moonIndex === null)
+      return nav.showAddLink({ sun: sunIndex, planet: planetIndex, back: () => showPlanetEditor(sunIndex, planetIndex) });
+    let planet = groups[sunIndex].links[planetIndex], moon = planet.moons[moonIndex], header = editorHeader(`Edit ${moon.name}`, () => showPlanetEditor(sunIndex, planetIndex), [sunIndex, planetIndex, moonIndex]);
+    menuContent.append(element("p", "", `${groups[sunIndex].name} sun → ${planet.name} planet`));
+    let note = duplicateNote(moon, [sunIndex, planetIndex, moonIndex]);
+    note && menuContent.append(note);
     let form = element("form", "editor-form"), name = editorField("Moon name", moon.name);
     form.append(name.wrapper);
-    let readDestination = destinationFields(form, moon, (file) => {
-      isNew && !name.input.value.trim() && (name.input.value = file.name.replace(/\.rdp$/i, ""));
-    });
-    attachItemToolbar(header, form, isNew ? addLabel : "Save moon", isNew ? void 0 : {
+    let { read: readDestination } = destinationFields(form, moon, null);
+    attachItemToolbar(header, form, "Save moon", {
       kind: "moon",
       getItem: () => moon,
       index: moonIndex,
@@ -5560,17 +5630,13 @@ ${preset.settings}`, `the ${preset.name} preset`);
     }), form.addEventListener("submit", (event) => {
       event.preventDefault();
       let next = copyGroups(), value = { name: name.input.value.trim(), ...readDestination() };
-      isNew ? next[sunIndex].links[planetIndex].moons.push(value) : next[sunIndex].links[planetIndex].moons[moonIndex] = value, applyEditorChange(next, () => showMoonEditor(
-        sunIndex,
-        planetIndex,
-        isNew ? next[sunIndex].links[planetIndex].moons.length - 1 : moonIndex
-      ), { label: `${isNew ? "Added" : "Saved"} moon ${value.name}` });
+      next[sunIndex].links[planetIndex].moons[moonIndex] = value, applyEditorChange(next, () => showMoonEditor(sunIndex, planetIndex, moonIndex), { label: `Saved moon ${value.name}` });
     }), menuContent.append(form);
   }
 
   // src/ui/editor/index.js
   function installEditor() {
-    Object.assign(nav, { showSunList, showSunEditor, showPlanetEditor, showMoonEditor, showImportReview, renderEditorTree });
+    Object.assign(nav, { showSunList, showSunEditor, showPlanetEditor, showMoonEditor, showImportReview, showAddLink, renderEditorTree });
   }
 
   // src/ui/views/edit-buttons.js

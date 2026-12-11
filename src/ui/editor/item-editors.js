@@ -13,6 +13,7 @@ import { groups, menuContent } from '../page.js';
 import { destinationFields } from './fields.js';
 import { importItem } from './import-export.js';
 import { moveSun, showSunList } from './sun-list.js';
+import { nav } from './nav.js';
 
 /** @param {typeof groups} map @param {number[]} parentPath */
 function childItems(map, parentPath) {
@@ -115,7 +116,7 @@ export function showSunEditor(index) {
     menuContent.append(element('h4', 'editor-section-title', 'Planets'));
     menuContent.append(editorChildList([index], planetIndex => showPlanetEditor(index, planetIndex)));
     const planetActions = editorActions();
-    planetActions.append(editorButton('Add planet', () => showPlanetEditor(index, null), 'editor-primary'));
+    planetActions.append(editorButton('Add planet', () => nav.showAddLink({ sun: index, back: () => showSunEditor(index) }), 'editor-primary'));
     planetActions.append(editorButton('Import planet', () => importItem('planet', index)));
     planetActions.append(editorButton('Import .rdp files as planets', () => showRdpBatchImport('planet', index)));
 
@@ -132,23 +133,20 @@ export function showSunEditor(index) {
  */
 export function showPlanetEditor(sunIndex, planetIndex) {
   if (groups[sunIndex]?.team) return showTeamItem([sunIndex, planetIndex]);
-  const isNew = planetIndex === null;
-  const planet = isNew ? { name: '', url: '', moons: [] } : groups[sunIndex].links[planetIndex];
-  const header = editorHeader(isNew ? 'Add planet' : `Edit ${planet.name}`, () => showSunEditor(sunIndex), [sunIndex, planetIndex]);
+  // New planets use the add form, which can put them in any sun.
+  if (planetIndex === null) return nav.showAddLink({ sun: sunIndex, back: () => showSunEditor(sunIndex) });
+  const planet = groups[sunIndex].links[planetIndex];
+  const header = editorHeader(`Edit ${planet.name}`, () => showSunEditor(sunIndex), [sunIndex, planetIndex]);
   menuContent.append(element('p', '', `Sun: ${groups[sunIndex].name}`));
-  if (!isNew) {
-    const note = duplicateNote(planet, [sunIndex, planetIndex]);
-    if (note) menuContent.append(note);
-  }
+  const note = duplicateNote(planet, [sunIndex, planetIndex]);
+  if (note) menuContent.append(note);
   const form = element('form', 'editor-form');
   const name = editorField('Planet name', planet.name);
   form.append(name.wrapper);
-  const readDestination = destinationFields(form, planet, (/** @type {any} */ file) => {
-    if (isNew && !name.input.value.trim()) name.input.value = file.name.replace(/\.rdp$/i, '');
-  }, true);
+  const { read: readDestination } = destinationFields(form, planet, null, true);
   const group = isGroup(planet);
   const getPlanet = () => groups[sunIndex].links[planetIndex];
-  const refreshToolbar = attachItemToolbar(header, form, isNew ? 'Add planet' : 'Save planet', isNew ? undefined : {
+  const refreshToolbar = attachItemToolbar(header, form, 'Save planet', {
     kind: 'planet', getItem: getPlanet, index: planetIndex, count: groups[sunIndex].links.length,
     reorder: amount => {
       const next = copyGroups();
@@ -168,33 +166,29 @@ export function showPlanetEditor(sunIndex, planetIndex) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const next = copyGroups();
-    const value = { name: name.input.value.trim(), ...readDestination(),
-      moons: isNew ? [] : next[sunIndex].links[planetIndex].moons };
-    if (!isNew && isGroup(value) && !isGroup(planet) &&
+    const value = { name: name.input.value.trim(), ...readDestination(), moons: next[sunIndex].links[planetIndex].moons };
+    if (isGroup(value) && !isGroup(planet) &&
         !confirmed(`${planet.name} will become a group and lose its link ${destinationText(planet)}. Continue?`)) return;
-    if (isNew) next[sunIndex].links.push(value);
-    else next[sunIndex].links[planetIndex] = { ...value, planetId: next[sunIndex].links[planetIndex].planetId };
-    applyEditorChange(next, () => showPlanetEditor(sunIndex,
-      isNew ? next[sunIndex].links.length - 1 : planetIndex), { label: `${isNew ? 'Added' : 'Saved'} planet ${value.name}` });
+    next[sunIndex].links[planetIndex] = { ...value, planetId: next[sunIndex].links[planetIndex].planetId };
+    applyEditorChange(next, () => showPlanetEditor(sunIndex, planetIndex), { label: `Saved planet ${value.name}` });
   });
   menuContent.append(form);
-  if (!isNew) {
-    menuContent.append(element('h4', 'editor-section-title', group ? 'Links (Moons)' : 'Moons'));
-    const empty = group ? element('p', 'data-source', 'No links yet') : null;
-    if (empty) menuContent.append(empty);
-    const bulk = editorButton('Apply RDP settings to moons', () => showBulkRdp(sunIndex, planetIndex));
-    menuContent.append(editorChildList([sunIndex, planetIndex], moonIndex => showMoonEditor(sunIndex, planetIndex, moonIndex), () => {
-      const moons = getPlanet().moons;
-      if (empty) empty.hidden = moons.length > 0;
-      bulk.hidden = !moons.some((/** @type {any} */ moon) => moon.type === 'rdp');
-      refreshToolbar();
-    }));
-    const moonActions = editorActions();
-    moonActions.append(editorButton('Add moon', () => showMoonEditor(sunIndex, planetIndex, null), 'editor-primary'));
-    moonActions.append(editorButton('Import moon', () => importItem('moon', sunIndex, planetIndex)));
-    moonActions.append(editorButton('Import .rdp files as moons', () => showRdpBatchImport('moon', sunIndex, planetIndex)));
-    moonActions.append(bulk);
-  }
+  menuContent.append(element('h4', 'editor-section-title', group ? 'Links (Moons)' : 'Moons'));
+  const empty = group ? element('p', 'data-source', 'No links yet') : null;
+  if (empty) menuContent.append(empty);
+  const bulk = editorButton('Apply RDP settings to moons', () => showBulkRdp(sunIndex, planetIndex));
+  menuContent.append(editorChildList([sunIndex, planetIndex], moonIndex => showMoonEditor(sunIndex, planetIndex, moonIndex), () => {
+    const moons = getPlanet().moons;
+    if (empty) empty.hidden = moons.length > 0;
+    bulk.hidden = !moons.some((/** @type {any} */ moon) => moon.type === 'rdp');
+    refreshToolbar();
+  }));
+  const moonActions = editorActions();
+  moonActions.append(editorButton('Add moon', () => nav.showAddLink({ sun: sunIndex, planet: planetIndex,
+    back: () => showPlanetEditor(sunIndex, planetIndex) }), 'editor-primary'));
+  moonActions.append(editorButton('Import moon', () => importItem('moon', sunIndex, planetIndex)));
+  moonActions.append(editorButton('Import .rdp files as moons', () => showRdpBatchImport('moon', sunIndex, planetIndex)));
+  moonActions.append(bulk);
 }
 
 /**
@@ -242,24 +236,21 @@ function showCopyMoon(sunIndex, planetIndex, moonIndex) {
  */
 export function showMoonEditor(sunIndex, planetIndex, moonIndex) {
   if (groups[sunIndex]?.team) return showTeamItem([sunIndex, planetIndex, moonIndex]);
-  const isNew = moonIndex === null;
-  const planet = groups[sunIndex].links[planetIndex];
-  const moon = isNew ? { name: '', url: '' } : planet.moons[moonIndex];
-  const addLabel = isGroup(planet) ? 'Add link' : 'Add moon';
-  const header = editorHeader(isNew ? addLabel : `Edit ${moon.name}`,
-    () => showPlanetEditor(sunIndex, planetIndex), [sunIndex, planetIndex, moonIndex]);
-  menuContent.append(element('p', '', `${groups[sunIndex].name} sun → ${planet.name} planet`));
-  if (!isNew) {
-    const note = duplicateNote(moon, [sunIndex, planetIndex, moonIndex]);
-    if (note) menuContent.append(note);
+  // New moons use the add form, which can put them under any planet.
+  if (moonIndex === null) {
+    return nav.showAddLink({ sun: sunIndex, planet: planetIndex, back: () => showPlanetEditor(sunIndex, planetIndex) });
   }
+  const planet = groups[sunIndex].links[planetIndex];
+  const moon = planet.moons[moonIndex];
+  const header = editorHeader(`Edit ${moon.name}`, () => showPlanetEditor(sunIndex, planetIndex), [sunIndex, planetIndex, moonIndex]);
+  menuContent.append(element('p', '', `${groups[sunIndex].name} sun → ${planet.name} planet`));
+  const note = duplicateNote(moon, [sunIndex, planetIndex, moonIndex]);
+  if (note) menuContent.append(note);
   const form = element('form', 'editor-form');
   const name = editorField('Moon name', moon.name);
   form.append(name.wrapper);
-  const readDestination = destinationFields(form, moon, (/** @type {any} */ file) => {
-    if (isNew && !name.input.value.trim()) name.input.value = file.name.replace(/\.rdp$/i, '');
-  });
-  attachItemToolbar(header, form, isNew ? addLabel : 'Save moon', isNew ? undefined : {
+  const { read: readDestination } = destinationFields(form, moon, null);
+  attachItemToolbar(header, form, 'Save moon', {
     kind: 'moon', getItem: () => moon, index: moonIndex, count: planet.moons.length,
     reorder: amount => {
       const next = copyGroups();
@@ -276,10 +267,8 @@ export function showMoonEditor(sunIndex, planetIndex, moonIndex) {
     event.preventDefault();
     const next = copyGroups();
     const value = { name: name.input.value.trim(), ...readDestination() };
-    if (isNew) next[sunIndex].links[planetIndex].moons.push(value);
-    else next[sunIndex].links[planetIndex].moons[moonIndex] = value;
-    applyEditorChange(next, () => showMoonEditor(sunIndex, planetIndex,
-      isNew ? next[sunIndex].links[planetIndex].moons.length - 1 : moonIndex), { label: `${isNew ? 'Added' : 'Saved'} moon ${value.name}` });
+    next[sunIndex].links[planetIndex].moons[moonIndex] = value;
+    applyEditorChange(next, () => showMoonEditor(sunIndex, planetIndex, moonIndex), { label: `Saved moon ${value.name}` });
   });
   menuContent.append(form);
 }
