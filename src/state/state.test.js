@@ -294,8 +294,6 @@ test('prefs: backgrounds and themes accept Northrop; missing or unknown values u
   assert.equal(readBackground(), 'constellations');
   storage.setItem('orbit:background', 'northrop');
   assert.equal(readBackground(), 'northrop');
-  storage.setItem('orbit:background', 'northrop-production');
-  assert.equal(readBackground(), 'northrop-production');
   storage.setItem('orbit:background', 'starfield');
   assert.equal(readBackground(), 'none');
   assert.equal(readParticles(), 'normal');

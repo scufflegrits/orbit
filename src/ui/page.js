@@ -87,7 +87,7 @@ export let activeTheme = 'default';
 export let activeFontSize = 'standard';
 /** @type {'inter' | 'classic'} */
 export let activeFontFamily = 'inter';
-/** @type {'none' | 'constellations' | 'northrop' | 'northrop-production'} */
+/** @type {'none' | 'constellations' | 'northrop'} */
 export let backgroundMode = 'none';
 /** @type {'subtle' | 'normal' | 'bold'} */
 export let particleStrength = 'normal';
@@ -107,7 +107,7 @@ export function readPreferences() {
   showEditButtons = readBoolean('orbit:edit-buttons', true);
   activeFontSize = readFontSize();
   activeFontFamily = /** @type {'inter' | 'classic'} */ (readFontFamily());
-  backgroundMode = /** @type {'none' | 'constellations' | 'northrop' | 'northrop-production'} */ (readBackground());
+  backgroundMode = /** @type {'none' | 'constellations' | 'northrop'} */ (readBackground());
   particleStrength = /** @type {'subtle' | 'normal' | 'bold'} */ (readParticles());
   rdpLaunchMode = readRdpLaunch();
   showQuickBar = readBoolean('orbit:quick-bar', true);
@@ -150,7 +150,7 @@ export function setActiveTheme(theme) { activeTheme = theme; }
 export function setActiveFontSize(size) { activeFontSize = size; }
 /** @param {'inter' | 'classic'} family */
 export function setActiveFontFamily(family) { activeFontFamily = family; }
-/** @param {'none' | 'constellations' | 'northrop' | 'northrop-production'} mode */
+/** @param {'none' | 'constellations' | 'northrop'} mode */
 export function setBackgroundMode(mode) { backgroundMode = mode; }
 /** @param {'subtle' | 'normal' | 'bold'} level */
 export function setParticleStrength(level) { particleStrength = level; }

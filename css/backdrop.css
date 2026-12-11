@@ -44,9 +44,7 @@ html[data-theme='aurora'] .detail-stage { --accent: var(--sun-accent); }
 html[data-background='constellations'] body::before,
 html[data-background='constellations'] .background-glow { display: none; }
 html[data-background='northrop'] body::before,
-html[data-background='northrop'] .background-glow,
-html[data-background='northrop-production'] body::before,
-html[data-background='northrop-production'] .background-glow { display: none; }
+html[data-background='northrop'] .background-glow { display: none; }
 html[data-background='northrop'] body::after {
   content: '';
   position: fixed;
@@ -57,19 +55,6 @@ html[data-background='northrop'] body::after {
     linear-gradient(90deg, rgba(4, 15, 25, .73), rgba(4, 15, 25, .50) 48%, rgba(4, 15, 25, .66)),
     linear-gradient(0deg, rgba(4, 15, 25, .42), rgba(4, 15, 25, .16)),
     url('../assets/backgrounds/northrop-mev.webp') 38% center / cover no-repeat;
-}
-html[data-background='northrop-production'] body::after {
-  content: '';
-  position: fixed;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(4, 15, 25, .7), rgba(4, 15, 25, .56) 52%, rgba(4, 15, 25, .68)),
-    linear-gradient(0deg, rgba(4, 15, 25, .48), rgba(4, 15, 25, .28)),
-    url('../assets/backgrounds/northrop-production.webp') center / auto 100% no-repeat;
-  background-color: #071522;
-  mask-image: radial-gradient(ellipse 34% 105% at center, #000 62%, transparent 100%);
 }
 .backdrop {
   position: fixed;

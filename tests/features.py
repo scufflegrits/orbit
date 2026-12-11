@@ -3489,19 +3489,10 @@ def f41_backdrop(ctx):
     check(animations.locator("option").evaluate_all("options => options.map(el => el.value)") == ["full", "calm", "off"],
           f"{mode}: Animations offers Full, Calm, and Off")
     check(animations.input_value() == "full", f"{mode}: Animations defaults to Full")
-    check(background.locator("option").all_inner_texts() == ["None", "Constellations", "Northrop spacecraft", "Northrop production line"],
-          f"{mode}: Background offers both still Northrop images")
+    check(background.locator("option").all_inner_texts() == ["None", "Constellations", "Northrop spacecraft"], f"{mode}: Background offers the still Northrop spacecraft image")
     check(page.get_by_label("Particles", exact=True).is_hidden(), f"{mode}: Particles is hidden while the background is None")
     check(page.get_by_label("Theme", exact=True).locator("option").all_inner_texts() == ["Default", "Red", "Blue", "Aurora", "Northrop"],
           f"{mode}: the themes include Northrop")
-    background.select_option("northrop-production")
-    production_loaded = page.evaluate("""async () => {
-      const image = new Image(); image.src = new URL('assets/backgrounds/northrop-production.webp', location.href);
-      await image.decode(); return image.naturalWidth === 560 && image.naturalHeight === 500;
-    }""")
-    check(production_loaded and page.evaluate(
-        "getComputedStyle(document.body, '::after').backgroundImage.includes('northrop-production.webp')"),
-        f"{mode}: the full Northrop production image loads uncropped and muted")
     background.select_option("northrop")
     image_loaded = page.evaluate("""async () => {
       const image = new Image(); image.src = new URL('assets/backgrounds/northrop-mev.webp', location.href);
@@ -3708,14 +3699,6 @@ def f41_backdrop(ctx):
     bg = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--page-bg').trim()")
     check(page.evaluate("document.documentElement.dataset.theme") == "aurora" and bg.replace(" ", "") == "oklch(0.1550.03295)",
           f"{mode}: the Aurora theme is applied and saved ({bg})")
-    open_settings(page)
-    page.get_by_label("Background", exact=True).select_option("northrop-production")
-    close_menu(page)
-    page.reload(wait_until="load")
-    page.locator(".home-hub").first.wait_for()
-    check(page.evaluate("document.documentElement.dataset.background === 'northrop-production'")
-          and page.locator(".backdrop").count() == 0,
-          f"{mode}: the production background persists as a still image")
     print(f"PASS F41 backdrop ({mode})")
 
 

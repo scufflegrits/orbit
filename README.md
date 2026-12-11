@@ -6,7 +6,7 @@ Orbit includes **Main** and the default **Dev Toolbox** workspace. Main has nine
 
 **How to use Orbit is in the Help guide, `help.html`.** Open it from your copy of Orbit: the **?** beside each part of Settings, the Help tab, or **Help** in the command palette. This README covers running Orbit, its data files, and setup. (On GitHub, `help.html` shows as source; open it from a downloaded copy.)
 
-Settings includes a color theme inspired by Northrop and optional muted spacecraft and production-line image backgrounds. Both images are bundled for offline use; their sources are credited in [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md).
+Settings includes a color theme inspired by Northrop and an optional muted spacecraft image background. The image is bundled for offline use; its source is credited in [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md).
 
 ## What's new in 4.0.1
 

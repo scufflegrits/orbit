@@ -171,20 +171,17 @@ function lookSettings() {
   const backgroundRow = element('label', 'setting-row');
   const backgroundCopy = element('span', 'setting-copy');
   backgroundCopy.append(element('strong', '', 'Background'));
-  backgroundCopy.append(element('small', '', 'None, animated Constellations, or a Northrop image'));
+  backgroundCopy.append(element('small', '', 'None, animated Constellations, or a spacecraft image'));
   const backgroundSelect = document.createElement('select');
   backgroundSelect.setAttribute('aria-label', 'Background');
-  for (const [value, label] of [
-    ['none', 'None'], ['constellations', 'Constellations'], ['northrop', 'Northrop spacecraft'],
-    ['northrop-production', 'Northrop production line'],
-  ]) {
+  for (const [value, label] of [['none', 'None'], ['constellations', 'Constellations'], ['northrop', 'Northrop spacecraft']]) {
     const option = element('option', '', label);
     option.value = value;
     backgroundSelect.append(option);
   }
   backgroundSelect.value = backgroundMode;
   backgroundSelect.addEventListener('change', () => {
-    setBackgroundMode(/** @type {'none' | 'constellations' | 'northrop' | 'northrop-production'} */ (backgroundSelect.value));
+    setBackgroundMode(/** @type {'none' | 'constellations' | 'northrop'} */ (backgroundSelect.value));
     document.documentElement.dataset.background = backgroundMode;
     prefs.savePreference('orbit:background', backgroundMode);
     particlesRow.hidden = backgroundMode !== 'constellations';

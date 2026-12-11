@@ -68,8 +68,6 @@ Copyright lines: Inter, Copyright (c) 2016 The Inter Project Authors; DM Sans, C
 
 `assets/backgrounds/northrop-mev.webp` is a muted crop of the Mission Extension Vehicle photograph from Northrop Grumman's [official Mission Extension Vehicle fact sheet](https://cdn.northropgrumman.com/-/media/wp-content/uploads/Mission-Extension-Vehicle-MEV-fact-sheet.pdf?v=1.0.0). The crop excludes the fact sheet's surrounding layout and branding. Image is Copyright © 2021 Northrop Grumman; included here for the Orbit Northrop theme/background.
 
-`assets/backgrounds/northrop-production.webp` is the full, uncropped Northrop Grumman satellite production-line photograph from the [Satellites at Scale page](https://www.northropgrumman.com/what-we-do/space/missions/proliferated-space-systems/satellites-at-scale). Its color and brightness are softened for use as a background; the Orbit overlay further dims it.
-
 
 
 ## Launchpad backdrop
