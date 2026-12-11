@@ -288,10 +288,12 @@ test('prefs: the font is Inter unless Orbit classic was chosen; anything else fa
   }
 });
 
-test('prefs: the background is None unless Constellations was chosen; particles are Normal by default; Aurora is a theme', () => {
+test('prefs: backgrounds and themes accept Northrop; missing or unknown values use existing defaults', () => {
   assert.equal(readBackground(), 'none', 'missing: None, so nobody gets motion they did not choose');
   storage.setItem('orbit:background', 'constellations');
   assert.equal(readBackground(), 'constellations');
+  storage.setItem('orbit:background', 'northrop');
+  assert.equal(readBackground(), 'northrop');
   storage.setItem('orbit:background', 'starfield');
   assert.equal(readBackground(), 'none');
   assert.equal(readParticles(), 'normal');
@@ -303,4 +305,6 @@ test('prefs: the background is None unless Constellations was chosen; particles 
   assert.equal(readParticles(), 'normal');
   storage.setItem('orbit:theme', 'aurora');
   assert.equal(readTheme(), 'aurora');
+  storage.setItem('orbit:theme', 'northrop');
+  assert.equal(readTheme(), 'northrop');
 });

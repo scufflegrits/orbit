@@ -61,13 +61,14 @@ def m15_theme_names(page, url, mode):
     open_menu(page, "Settings")
     theme = page.get_by_label("Theme", exact=True)
     labels = theme.locator("option").all_inner_texts()
-    check(labels == ["Default", "Red", "Blue", "Aurora"], f"{mode}: theme labels include Default, Red, Blue, Aurora ({labels})")
+    check(labels == ["Default", "Red", "Blue", "Aurora", "Northrop"], f"{mode}: theme labels include Northrop ({labels})")
     palettes = {}
-    for value, label in (("default", "Default"), ("alabama", "Red"), ("auburn", "Blue")):
+    for value, label in (("default", "Default"), ("alabama", "Red"), ("auburn", "Blue"),
+                         ("aurora", "Aurora"), ("northrop", "Northrop")):
         theme.select_option(value)
         palettes[label] = page.evaluate(
             "getComputedStyle(document.documentElement).getPropertyValue('--theme-accent').trim()")
-    check(len(set(palettes.values())) == 3, f"{mode}: each theme has its own palette ({palettes})")
+    check(len(set(palettes.values())) == len(palettes), f"{mode}: each theme has its own palette ({palettes})")
     for stored, label in (("alabama", "Red"), ("auburn", "Blue")):
         # Older versions saved the same internal values under the old names.
         page.evaluate(f"localStorage.setItem('orbit:theme', '{stored}')")
@@ -80,7 +81,7 @@ def m15_theme_names(page, url, mode):
         page.locator("#menu-close").click()
         check(page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--theme-accent').trim()")
               == palettes[label], f"{mode}: {label} keeps its palette after reload")
-    print(f"PASS M15-01 theme names Red and Blue ({mode})")
+    print(f"PASS M15-01 theme names and distinct palettes ({mode})")
 
 
 def m15_right_menu(page, url, mode):

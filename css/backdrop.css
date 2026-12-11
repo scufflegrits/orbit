@@ -43,6 +43,19 @@ html[data-theme='aurora'] .detail-stage { --accent: var(--sun-accent); }
 
 html[data-background='constellations'] body::before,
 html[data-background='constellations'] .background-glow { display: none; }
+html[data-background='northrop'] body::before,
+html[data-background='northrop'] .background-glow { display: none; }
+html[data-background='northrop'] body::after {
+  content: '';
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(4, 15, 25, .73), rgba(4, 15, 25, .50) 48%, rgba(4, 15, 25, .66)),
+    linear-gradient(0deg, rgba(4, 15, 25, .42), rgba(4, 15, 25, .16)),
+    url('../assets/backgrounds/northrop-mev.webp') 38% center / cover no-repeat;
+}
 .backdrop {
   position: fixed;
   z-index: 0;

@@ -26,7 +26,7 @@ const animationHints = {
 function updateAnimationHint() {
   if (!animationHint) return;
   const lines = [animationHints[animationLevel]];
-  if (animationLevel === 'calm' && backgroundMode === 'none') {
+  if (animationLevel === 'calm' && backgroundMode !== 'constellations') {
     lines.push('Calm only differs from Full with the Constellations background.');
   }
   if (reducedMotionQuery().matches) {
@@ -116,7 +116,7 @@ function lookSettings() {
   const themeSelect = document.createElement('select');
   themeSelect.setAttribute('aria-label', 'Theme');
   for (const [value, label] of [
-    ['default', 'Default'], ['alabama', 'Red'], ['auburn', 'Blue'], ['aurora', 'Aurora'],
+    ['default', 'Default'], ['alabama', 'Red'], ['auburn', 'Blue'], ['aurora', 'Aurora'], ['northrop', 'Northrop'],
   ]) {
     const option = element('option', '', label);
     option.value = value;
@@ -171,17 +171,17 @@ function lookSettings() {
   const backgroundRow = element('label', 'setting-row');
   const backgroundCopy = element('span', 'setting-copy');
   backgroundCopy.append(element('strong', '', 'Background'));
-  backgroundCopy.append(element('small', '', 'None or animated Constellations'));
+  backgroundCopy.append(element('small', '', 'None, animated Constellations, or a spacecraft image'));
   const backgroundSelect = document.createElement('select');
   backgroundSelect.setAttribute('aria-label', 'Background');
-  for (const [value, label] of [['none', 'None'], ['constellations', 'Constellations']]) {
+  for (const [value, label] of [['none', 'None'], ['constellations', 'Constellations'], ['northrop', 'Northrop spacecraft']]) {
     const option = element('option', '', label);
     option.value = value;
     backgroundSelect.append(option);
   }
   backgroundSelect.value = backgroundMode;
   backgroundSelect.addEventListener('change', () => {
-    setBackgroundMode(/** @type {'none' | 'constellations'} */ (backgroundSelect.value));
+    setBackgroundMode(/** @type {'none' | 'constellations' | 'northrop'} */ (backgroundSelect.value));
     document.documentElement.dataset.background = backgroundMode;
     prefs.savePreference('orbit:background', backgroundMode);
     particlesRow.hidden = backgroundMode !== 'constellations';

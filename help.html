@@ -12,7 +12,7 @@
       try {
         const saved = window.localStorage, root = document.documentElement.dataset;
         const theme = saved.getItem('orbit:theme');
-        if (['alabama', 'auburn', 'aurora'].includes(theme)) root.theme = theme;
+        if (['alabama', 'auburn', 'aurora', 'northrop'].includes(theme)) root.theme = theme;
         if (saved.getItem('orbit:font-family') === 'classic') root.fontFamily = 'classic';
         const size = saved.getItem('orbit:font-size');
         if (['small', 'large', 'extra'].includes(size)) root.fontSize = size;
@@ -111,9 +111,9 @@
           <h2 id="change-the-galaxy-title">Change how the Galaxy looks</h2>
           <p>All of these are in Settings, and are saved in this browser. See the <a href="#settings">Settings reference</a> for every option.</p>
           <ul>
-            <li><strong>Theme:</strong> Default, Red, Blue or Aurora (a dark violet palette).</li>
+            <li><strong>Theme:</strong> Default, Red, Blue, Aurora (a dark violet palette) or Northrop (a deep blue aerospace palette).</li>
             <li><strong>Font and Font size:</strong> Inter or Orbit classic, from 90% to 130%.</li>
-            <li><strong>Background:</strong> None, or Constellations: stars that drift, link up and gather around the pointer. <strong>Particles</strong> sets how strongly they're drawn. Close Settings to see the background.</li>
+            <li><strong>Background:</strong> None, animated Constellations, or a still Northrop spacecraft image. The theme and background are independent. <strong>Particles</strong> sets how strongly Constellations are drawn. Close Settings to see the background.</li>
             <li><strong>Animations:</strong> Full, Calm or Off. Calm keeps the background still but lets it follow the pointer.</li>
             <li><strong>List view</strong> shows every sun, planet and moon as a compact list.</li>
             <li><strong>Always show moons</strong> shows moons around visible planets without hovering.</li>
@@ -310,12 +310,12 @@
 
           <h3 id="settings-look">Look</h3>
           <dl class="settings">
-            <dt>Theme</dt><dd>Default, Red, Blue or Aurora.</dd>
+            <dt>Theme</dt><dd>Default, Red, Blue, Aurora or Northrop.</dd>
             <dt>Font</dt><dd>Inter (the default), or Orbit classic: DM Sans with Space Grotesk for labels and headings. Both ship with Orbit, so it looks the same on every computer and works offline.</dd>
             <dt>Font size</dt><dd>Small (90%), Standard (100%), Large (115%) or Extra large (130%). Circle labels share one size per level, and long names wrap inside their circles.</dd>
-            <dt>Background</dt><dd>None, or Constellations: stars that drift, link up and gather around the pointer.</dd>
+            <dt>Background</dt><dd>None, Constellations (animated stars that drift, link up and gather around the pointer), or Northrop spacecraft (a still image). Theme and Background can be chosen independently. The image background works offline.</dd>
             <dt>Particles</dt><dd>How strongly the Constellations are drawn: Subtle, Normal or Bold.</dd>
-            <dt>Animations</dt><dd><strong>Full</strong> (the default) animates the interface and the background. <strong>Calm</strong> holds the background still but lets it follow the pointer; with Background set to None, Calm and Full look the same. <strong>Off</strong> stops animations, transitions and pointer effects. Your device's reduce-motion setting always keeps the background still.</dd>
+            <dt>Animations</dt><dd><strong>Full</strong> (the default) animates the interface and Constellations, when selected. <strong>Calm</strong> holds Constellations still but lets it follow the pointer. The Northrop spacecraft image is always still. <strong>Off</strong> stops animations, transitions and pointer effects. Your device's reduce-motion setting always keeps the background still.</dd>
           </dl>
 
           <h3 id="settings-galaxy">Galaxy</h3>

@@ -136,3 +136,32 @@ html[data-theme='aurora'] {
   --backdrop-particle: oklch(0.86 0.072 300);
   --backdrop-grain: .07;
 }
+
+html[data-theme='northrop'] {
+  --page-bg: #071522;
+  --surface: #10283a;
+  --surface-input: #0a1d2c;
+  --planet-base: #102538;
+  --hub-base: #19364b;
+  --hover-base: #23465d;
+  --text: #f4f8fb;
+  --muted: #bfced8;
+  --muted-strong: #d7e2e9;
+  --subtle: #9aafbd;
+  --faint: #7e96a6;
+  --theme-accent: #63b4db;
+  --theme-core: #2d78a5;
+  --line: rgba(190, 218, 234, .19);
+  --line-soft: rgba(190, 218, 234, .1);
+  --star: #a6c5d7;
+  --glow: rgba(45, 120, 165, .18);
+  --top-glow: rgba(39, 98, 131, .2);
+  --scrim: rgba(3, 13, 22, .76);
+  --backdrop-base: #071522;
+  --backdrop-accent: #63b4db;
+  --backdrop-blob-1: rgba(42, 132, 174, .3);
+  --backdrop-blob-2: rgba(83, 145, 174, .2);
+  --backdrop-blob-3: rgba(131, 169, 187, .12);
+  --backdrop-blob-4: rgba(38, 104, 145, .22);
+  --backdrop-particle: #a6c5d7;
+}

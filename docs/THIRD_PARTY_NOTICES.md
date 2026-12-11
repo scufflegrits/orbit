@@ -64,6 +64,10 @@ Orbit ships three fonts in `fonts/`, all under the **SIL Open Font License, Vers
 
 Copyright lines: Inter, Copyright (c) 2016 The Inter Project Authors; DM Sans, Copyright 2014 The DM Sans Project Authors; Space Grotesk, Copyright 2020 The Space Grotesk Project Authors.
 
+## Northrop Grumman spacecraft background
+
+`assets/backgrounds/northrop-mev.webp` is a muted crop of the Mission Extension Vehicle photograph from Northrop Grumman's [official Mission Extension Vehicle fact sheet](https://cdn.northropgrumman.com/-/media/wp-content/uploads/Mission-Extension-Vehicle-MEV-fact-sheet.pdf?v=1.0.0). The crop excludes the fact sheet's surrounding layout and branding. Image is Copyright © 2021 Northrop Grumman; included here for the Orbit Northrop theme/background.
+
 
 
 ## Launchpad backdrop

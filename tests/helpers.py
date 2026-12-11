@@ -124,6 +124,7 @@ def write_fixture(directory, data, workspaces=None):
     # styles.css imports its parts from css/; the bundled fonts load from fonts/ beside index.html.
     shutil.copytree(ROOT / "css", fixture / "css", dirs_exist_ok=True)
     shutil.copytree(ROOT / "fonts", fixture / "fonts", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "assets", fixture / "assets", dirs_exist_ok=True)
     shutil.copy2(test_bundle(), fixture / BUNDLE)
     (fixture / "links.json").write_text(json.dumps(data))
     (fixture / "links-data.js").write_text("window.ORBIT_DATA = " + json.dumps(data) + ";\n")

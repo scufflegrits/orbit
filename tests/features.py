@@ -3356,7 +3356,7 @@ def f40_fonts(ctx):
     print(f"PASS F40 fonts ({mode})")
 
 
-# ---- F41 Constellations background, Aurora theme, particle strength ---------------------
+# ---- F41 Constellations and Northrop backgrounds, themes, particle strength -------------
 
 # Pixel statistics of the backdrop canvas: a checksum (to tell frames apart), the brightest alpha,
 # and how many clearly drawn pixels lie within `radius` CSS px of a point.
@@ -3489,10 +3489,47 @@ def f41_backdrop(ctx):
     check(animations.locator("option").evaluate_all("options => options.map(el => el.value)") == ["full", "calm", "off"],
           f"{mode}: Animations offers Full, Calm, and Off")
     check(animations.input_value() == "full", f"{mode}: Animations defaults to Full")
-    check(background.locator("option").all_inner_texts() == ["None", "Constellations"], f"{mode}: Background offers None and Constellations")
+    check(background.locator("option").all_inner_texts() == ["None", "Constellations", "Northrop spacecraft"], f"{mode}: Background offers the still Northrop spacecraft image")
     check(page.get_by_label("Particles", exact=True).is_hidden(), f"{mode}: Particles is hidden while the background is None")
-    check(page.get_by_label("Theme", exact=True).locator("option").all_inner_texts() == ["Default", "Red", "Blue", "Aurora"],
-          f"{mode}: the themes include Aurora")
+    check(page.get_by_label("Theme", exact=True).locator("option").all_inner_texts() == ["Default", "Red", "Blue", "Aurora", "Northrop"],
+          f"{mode}: the themes include Northrop")
+    background.select_option("northrop")
+    image_loaded = page.evaluate("""async () => {
+      const image = new Image(); image.src = new URL('assets/backgrounds/northrop-mev.webp', location.href);
+      await image.decode(); return image.naturalWidth >= 1000;
+    }""")
+    check(page.locator(".backdrop").count() == 0 and page.get_by_label("Particles", exact=True).is_hidden()
+          and page.evaluate("getComputedStyle(document.body, '::after').backgroundImage.includes('northrop-mev.webp')")
+          and image_loaded,
+          f"{mode}: Northrop spacecraft loads the local image without creating the animated canvas")
+    page.set_viewport_size({"width": 375, "height": 812})
+    check(page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{mode}: Northrop background has no horizontal overflow at a narrow viewport")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    for level in ("full", "calm", "off"):
+        animations.select_option(level)
+        check(page.evaluate("getComputedStyle(document.body, '::after').animationName") == "none"
+              and page.locator(".backdrop").count() == 0,
+              f"{mode}: the Northrop photo remains still in {level.title()}")
+    page.emulate_media(reduced_motion="reduce")
+    check(page.evaluate("getComputedStyle(document.body, '::after').animationName") == "none"
+          and page.locator(".backdrop").count() == 0,
+          f"{mode}: reduced motion does not start a background animation")
+    page.emulate_media(reduced_motion="no-preference")
+    animations.select_option("full")
+    page.get_by_label("Theme", exact=True).select_option("northrop")
+    check(page.evaluate("document.documentElement.dataset.theme === 'northrop' && document.documentElement.dataset.background === 'northrop'"),
+          f"{mode}: theme and background are independently selectable")
+    page.reload(wait_until="load")
+    page.locator(".home-hub").first.wait_for()
+    check(page.evaluate("document.documentElement.dataset.theme === 'northrop' && document.documentElement.dataset.background === 'northrop'")
+          and page.locator(".backdrop").count() == 0,
+          f"{mode}: Northrop theme and still background persist after reload")
+    open_settings(page)
+    background = page.get_by_label("Background", exact=True)
+    background.select_option("none")
+    page.get_by_label("Theme", exact=True).select_option("default")
+    close_menu(page)
+    open_settings(page)
     background.select_option("constellations")
     particles = page.get_by_label("Particles", exact=True)
     check(particles.is_visible() and particles.input_value() == "normal" and
@@ -3582,7 +3619,7 @@ def f41_backdrop(ctx):
     theme_guard = page.add_style_tag(content="""
         html[data-theme='aurora'] .backdrop .blob-1 { animation: backdrop-drift-1 48s infinite alternate; }
     """)
-    for theme in ("default", "aurora"):
+    for theme in ("default", "aurora", "northrop"):
         open_settings(page)
         page.get_by_label("Theme", exact=True).select_option(theme)
         close_menu(page)
@@ -3653,7 +3690,7 @@ def f41_backdrop(ctx):
     page.locator(".home-hub").first.wait_for()
     check(page.evaluate("document.documentElement.dataset.background") == "none", f"{mode}: an unknown value means None")
 
-    # Aurora: Launchpad's dark palette across Orbit.
+    # Aurora and Northrop have distinct dark palettes across Orbit.
     open_settings(page)
     page.get_by_label("Theme", exact=True).select_option("aurora")
     close_menu(page)
