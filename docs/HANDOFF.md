@@ -25,11 +25,12 @@ Declined, do not build: lab reachability checks (idea 5 of the 2.0.0 list) and t
 - **Commit straight to `main`.** No branches or pull requests unless asked. The remote is named `main`, so push with `git push main main`.
 - **Plans** for multi-part work go in a Markdown file with `[ ]` checkboxes, ticked as items land; testing may wait until every item is built.
 - **Tests are focused**, not full-matrix: check changed behavior and its direct dependencies (see [TEST_MATRIX.md](TEST_MATRIX.md)). Run the full matrix only for app-wide changes, a release, or an explicit request.
+- `tests/rdptest01.rdp` is a committed, made-up profile for milestone 18 (2026-12-10; it replaced the user's private file, which was lost): UTF-16 LE with a BOM, one `full address` (`lab-test01.example.test`), 48 typical settings, and no secret settings (the test expects every non-address setting to be kept). Never overwrite it with a real profile.
 - **Keep Python testing scripts in this repository.** Put browser checks and preview scripts under `tests/`. Put manual checks under `tests/manual/` and test output under the gitignored `.artifacts/`.
 
 ## Private material — never commit, copy, print, or quote
 
-- `tests/rdptest01.rdp` — the user's connection data. Keep it untracked and off the VM.
+- Real Remote Desktop profiles (`.rdp` files exported from someone's own connections). Keep them outside the repository and off the VM.
 - `private/` — gitignored private notes (including `request-notes-observations.md`).
 - The VM's password. Use the SSH key only.
 - Never expose Edge's remote-debugging port on a public VM interface; tunnel it over SSH.

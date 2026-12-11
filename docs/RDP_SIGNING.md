@@ -42,4 +42,4 @@ A small `windows/Sign-OrbitRdp.ps1` could sign the newest `.rdp` in Downloads wi
 ## Notes
 
 - Signed files that carry saved settings must still contain no passwords or tokens. Orbit's importer drops password, token, secret and signature settings before a profile is stored.
-- Treat imported profiles such as `tests/rdptest01.rdp` as private connection data. Do not commit them or share them without reviewing the contents.
+- Treat real imported profiles as private connection data (the committed `tests/rdptest01.rdp` is a made-up test profile). Do not commit them or share them without reviewing the contents.

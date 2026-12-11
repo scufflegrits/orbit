@@ -35,7 +35,7 @@ Left out: `src/`, `scripts/`, `tests/`, `package.json`, `package-lock.json`, `js
 
 **When you add a file the person using Orbit needs** (a new page asset, script, or user guide), add it to this table and to both `git archive` commands in step 4. `index.html` loads `links-data.js`, `workspaces-data.js`, the optional `team-data.js`, and `orbit.js`; `serve.py` quietly handles missing optional generated workspace data.
 
-The zip is built from the release tag, never from your working folder. Files you have not committed are left out, including private ones such as `tests/rdptest01.rdp`.
+The zip is built from the release tag, never from your working folder. Files you have not committed are left out, including any private files in your working folder.
 
 ## 1. Set the version and write the changelog
 
@@ -60,7 +60,7 @@ Fix anything that fails before going on, and record the results in `docs/TEST_MA
 
 ```sh
 git status                      # only the release changes, and files you keep out on purpose
-git add -A                      # or name the files; never add private files such as tests/rdptest01.rdp
+git add -A                      # or name the files; never add private files such as a real .rdp profile
 git commit -m "Orbit <version>: <what changed>"
 git tag -a v<version> -m "Orbit <version>"
 git push main main              # the remote may be named origin instead

@@ -13,7 +13,7 @@ def open_lab1_server3(page):
 
 def run_milestone_18(page, url, mode):
     fixture = ROOT / "tests" / "rdptest01.rdp"
-    check(fixture.exists(), f"{mode}: user fixture tests/rdptest01.rdp is present")
+    check(fixture.exists(), f"{mode}: fixture tests/rdptest01.rdp is present")
     raw = fixture.read_bytes()
     check(raw[:2] == b"\xff\xfe", f"{mode}: fixture is UTF-16 little-endian")
     expected = profile_rows(raw.decode("utf-16"))
