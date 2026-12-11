@@ -739,7 +739,7 @@ prompt for credentials:i:1\r
     );
     return allowed.includes(value) ? value : fallback;
   }
-  var readButtonTips = () => readChoice("orbit:button-tips", ["normal", "slow", "off"], "normal"), readTheme = () => readChoice("orbit:theme", ["default", "alabama", "auburn", "aurora", "northrop"], "default"), readBackground = () => readChoice("orbit:background", ["none", "constellations", "northrop"], "none"), readParticles = () => readChoice("orbit:particles", ["subtle", "normal", "bold"], "normal"), readFontFamily = () => readChoice("orbit:font-family", ["inter", "classic"], "inter"), readFontSize = () => readChoice("orbit:font-size", ["small", "standard", "large", "extra"], "standard"), readGalaxyView = () => readSafely("orbit:galaxy-view") === "list" ? "list" : "orbits", readRdpLaunch = () => readSafely("orbit:rdp-launch") === "client" ? "client" : "download";
+  var readButtonTips = () => readChoice("orbit:button-tips", ["normal", "slow", "off"], "normal"), readTheme = () => readChoice("orbit:theme", ["default", "alabama", "auburn", "aurora", "northrop"], "default"), readBackground = () => readChoice("orbit:background", ["none", "constellations", "northrop", "northrop-production"], "none"), readParticles = () => readChoice("orbit:particles", ["subtle", "normal", "bold"], "normal"), readFontFamily = () => readChoice("orbit:font-family", ["inter", "classic"], "inter"), readFontSize = () => readChoice("orbit:font-size", ["small", "standard", "large", "extra"], "standard"), readGalaxyView = () => readSafely("orbit:galaxy-view") === "list" ? "list" : "orbits", readRdpLaunch = () => readSafely("orbit:rdp-launch") === "client" ? "client" : "download";
   function readStoredSet(key) {
     let list = readJson(key, []);
     return new Set(Array.isArray(list) ? list.map(String) : []);
@@ -1444,7 +1444,7 @@ prompt for credentials:i:1\r
   var animationLevel = "full", animationsEnabled = !0, alwaysShowMoons = !1, buttonTips = "normal", showEditButtons = !0, activeTheme = "default", activeFontSize = "standard", activeFontFamily = "inter", backgroundMode = "none", particleStrength = "normal", rdpLaunchMode = "download", showQuickBar = !0, showSiteIcons = !1, galaxyView = "orbits";
   function readPreferences() {
     applyAnimationLevel(readAnimationLevel()), alwaysShowMoons = readBoolean("orbit:always-show-moons", !1), activeTheme = readTheme(), buttonTips = readButtonTips(), showEditButtons = readBoolean("orbit:edit-buttons", !0), activeFontSize = readFontSize(), activeFontFamily = /** @type {'inter' | 'classic'} */
-    readFontFamily(), backgroundMode = /** @type {'none' | 'constellations' | 'northrop'} */
+    readFontFamily(), backgroundMode = /** @type {'none' | 'constellations' | 'northrop' | 'northrop-production'} */
     readBackground(), particleStrength = /** @type {'subtle' | 'normal' | 'bold'} */
     readParticles(), rdpLaunchMode = readRdpLaunch(), showQuickBar = readBoolean("orbit:quick-bar", !0), showSiteIcons = readBoolean("orbit:site-icons", !1), galaxyView = readGalaxyView();
     let root = document.documentElement.dataset;
@@ -3262,16 +3262,21 @@ ${group.note}`), button.setAttribute("aria-label", `${group.name}, a group of ${
       ), document.documentElement.dataset.fontSize = activeFontSize, savePreference("orbit:font-size", activeFontSize);
     }), fontRow.append(fontCopy, fontSelect), section.append(fontRow);
     let backgroundRow = element("label", "setting-row"), backgroundCopy = element("span", "setting-copy");
-    backgroundCopy.append(element("strong", "", "Background")), backgroundCopy.append(element("small", "", "None, animated Constellations, or a spacecraft image"));
+    backgroundCopy.append(element("strong", "", "Background")), backgroundCopy.append(element("small", "", "None, animated Constellations, or a Northrop image"));
     let backgroundSelect = document.createElement("select");
     backgroundSelect.setAttribute("aria-label", "Background");
-    for (let [value, label] of [["none", "None"], ["constellations", "Constellations"], ["northrop", "Northrop spacecraft"]]) {
+    for (let [value, label] of [
+      ["none", "None"],
+      ["constellations", "Constellations"],
+      ["northrop", "Northrop spacecraft"],
+      ["northrop-production", "Northrop production line"]
+    ]) {
       let option = element("option", "", label);
       option.value = value, backgroundSelect.append(option);
     }
     backgroundSelect.value = backgroundMode, backgroundSelect.addEventListener("change", () => {
       setBackgroundMode(
-        /** @type {'none' | 'constellations' | 'northrop'} */
+        /** @type {'none' | 'constellations' | 'northrop' | 'northrop-production'} */
         backgroundSelect.value
       ), document.documentElement.dataset.background = backgroundMode, savePreference("orbit:background", backgroundMode), particlesRow.hidden = backgroundMode !== "constellations", updateAnimationHint(), refreshBackdrop();
     }), backgroundRow.append(backgroundCopy, backgroundSelect), section.append(backgroundRow);

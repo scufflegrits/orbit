@@ -30,7 +30,7 @@ These steps release a new version of Orbit: they set the version, test it, tag i
 | `README.md`, `CHANGELOG.md`, `docs/RDP_SIGNING.md` | Instructions for the person using Orbit, and what changed in each version |
 | `docs/THIRD_PARTY_NOTICES.md` | The licence notices for the Lucide icons inside `orbit.js` and the bundled fonts (their licences require shipping them) |
 | `fonts/` | The fonts (Inter, and DM Sans and Space Grotesk for Orbit classic), each with its licence file. Without it Orbit falls back to system fonts |
-| `assets/backgrounds/` | The optional Northrop spacecraft background image, loaded locally so it works offline |
+| `assets/backgrounds/` | The optional Northrop spacecraft and production-line background images, loaded locally so they work offline |
 
 Left out: `src/`, `scripts/`, `tests/`, `package.json`, `package-lock.json`, `jsconfig.json`, the rest of `docs/` (the handoff, test matrix, these release steps, and `docs/plans/`), `.gitignore`, `.gitattributes`, and `.gitconfig`. A generated `team-data.js` is never committed (it is in `.gitignore`), so a private team map is not shipped. A few links in `README.md` and `CHANGELOG.md` point to planning docs that stay in the repository; they don't work inside the zip, which is expected.
 

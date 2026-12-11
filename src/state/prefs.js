@@ -51,7 +51,7 @@ function readChoice(key, allowed, fallback) {
 export const readButtonTips = () => readChoice('orbit:button-tips', ['normal', 'slow', 'off'], 'normal');
 export const readTheme = () => readChoice('orbit:theme', ['default', 'alabama', 'auburn', 'aurora', 'northrop'], 'default');
 /** Background: none (today's still dot pattern), constellations, or the still Northrop image. */
-export const readBackground = () => readChoice('orbit:background', ['none', 'constellations', 'northrop'], 'none');
+export const readBackground = () => readChoice('orbit:background', ['none', 'constellations', 'northrop', 'northrop-production'], 'none');
 /** How strongly the constellations' particles are drawn. */
 export const readParticles = () => readChoice('orbit:particles', ['subtle', 'normal', 'bold'], 'normal');
 /** The font: Inter (the default) or Orbit classic (DM Sans and Space Grotesk). */
